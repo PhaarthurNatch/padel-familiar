@@ -720,17 +720,23 @@ function parseImport(text){
 }
 function runImport(){
   const u = me(), d = IMP.data, key = n => n === IMP.who ? u : "g:" + n;
-  const have = new Set(Object.values(state.matches).map(m => m.importKey).filter(Boolean));
-  let added = 0, skipped = 0; const base = Date.now();
+  const have = {}; for (const [id, m] of Object.entries(state.matches)) if (m.importKey) have[m.importKey] = id;
+  let added = 0, skipped = 0, fixed = 0; const base = Date.now();
   for (const g of d.games) {
-    const importKey = d.name + ":" + g.n; if (have.has(importKey)) { skipped++; continue; }
+    const importKey = d.name + ":" + g.n; if (have[importKey]) {
+      // Ya estaba: si el archivo trae una corrección de marcador, ganador, fecha o nota, se aplica al partido de todos.
+      const id = have[importKey], m = state.matches[id], fix = { setScore: { a: g.sa, b: g.sb }, winner: g.winner, notes: g.notes, date: g.date };
+      const same = m.setScore && m.setScore.a === g.sa && m.setScore.b === g.sb && m.winner === g.winner && m.notes === g.notes && m.date === g.date;
+      if (same || !m.legacy) skipped++; else { state.matches[id] = normMatch(Object.assign({}, m, fix)); api.updateMatch(id, fix); fixed++; }
+      continue;
+    }
     const all = [...g.a, ...g.b], ok = n => n && all.includes(n);
     const data = { owner: u, members: [u], guests: all.filter(n => n !== IMP.who), date: g.date, place: g.place,
       teams: { a: g.a.map(key), b: g.b.map(key) }, sets: [], setScore: { a: g.sa, b: g.sb }, winner: g.winner, status: "played", votes: {},
       legacy: { mvp: ok(g.mvp) ? key(g.mvp) : null, play: g.play, playBy: ok(g.playBy) ? key(g.playBy) : null }, notes: g.notes, importKey, createdAt: base + g.n };
     const id = api.createMatch(data); state.matches[id] = normMatch(data); added++;
   }
-  IMP.data = null; toast(added + " partidos agregados" + (skipped ? ", " + skipped + " ya estaban" : "") + "."); render();
+  IMP.data = null; toast([added ? added + " agregados" : "", fixed ? fixed + " corregidos" : "", skipped ? skipped + " sin cambios" : ""].filter(Boolean).join(", ") + "."); render();
 }
 function importCard(){
   const d = IMP.data;
@@ -744,7 +750,7 @@ function importCard(){
         h("label", { class: "f" }, "¿Cuál de ellos eres tú?", h("select", { id: "imp-who", onchange: e => { IMP.who = e.target.value; } },
           h("option", { value: "" }, "Ninguno"), d.names.map(n => h("option", { value: n, selected: n === IMP.who }, n)))),
         h("p", { class: "muted small", style: "margin:0" }, "Los demás quedan como invitados hasta que cada uno entre y reclame su nombre."),
-        h("div", { class: "row" }, h("button", { class: "btn primary", type: "button", onclick: runImport }, "Importar " + d.games.length + " partidos"),
+        h("div", { class: "row" }, h("button", { class: "btn primary", type: "button", onclick: runImport }, "Importar o actualizar " + d.games.length + " partidos"),
           h("button", { class: "btn", type: "button", onclick: () => { IMP.data = null; render(); } }, "Cancelar"))]);
 }
 // Partidos donde figuran invitados: son los que otra persona podría reclamar como suyos.
