@@ -178,6 +178,18 @@ body.has-fab #toast{bottom:152px}
   th,td{padding:10px 7px}
 }
 /* Inicio */
+.calhead{display:flex;align-items:center;gap:8px}
+.calhead b{flex:1;text-align:center;font-family:var(--display);font-size:22px;text-transform:uppercase;letter-spacing:.02em}
+.calhead button{width:44px;height:44px;border-radius:10px;border:2px solid var(--line);background:var(--court-deep);color:inherit;font-size:22px;line-height:1}
+.calhead button:disabled{opacity:.35}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.cal .dow{font-size:11.5px;color:var(--muted);font-weight:600;padding:2px 0}
+.cal .cd{min-height:44px;border-radius:10px;border:2px solid transparent;background:transparent;color:var(--muted);font-size:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0}
+.cal button.cd{background:var(--court-deep);color:var(--chalk);font-weight:700;border-color:var(--line)}
+.cal button.cd[aria-pressed=true]{border-color:var(--ball);background:var(--panel-2)}
+.cal .dots{display:flex;gap:3px;height:6px}
+.cal .dots i{width:6px;height:6px;border-radius:50%;background:var(--muted)}
+.cal .dots i.g{background:var(--win)}.cal .dots i.p{background:var(--loss)}
 .month{font-family:var(--body);font-size:13px;font-weight:600;letter-spacing:.08em;color:var(--muted);margin:6px 0 -4px}
 .res{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:7px;font-weight:700;font-size:13px;color:#0b1b3d;flex:none}
 .res.g{background:var(--win)}.res.e{background:var(--muted)}.res.p{background:var(--loss)}
@@ -321,7 +333,7 @@ function h(tag, attrs, ...kids){
   return e;
 }
 const $ = id => document.getElementById(id);
-const APP_VERSION = "2.13";   // sube con cada publicación
+const APP_VERSION = "2.14";   // sube con cada publicación
 const VIEWS = ["inicio", "partidos", "nuevo", "estadisticas", "perfil", "ajustes"];
 function today(){ const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
 function fmtDate(s){
@@ -882,9 +894,32 @@ function viewHome(){
     pend.length ? h("section", null, h("div", { class: "sec-head" }, h("h2", null, "Por calificar"), h("span", { class: "aside" }, String(pend.length))), pend.map(matchLink)) : null,
     rivalryCard(), monthCard(),
     rest.length ? h("section", null, h("div", { class: "sec-head" }, h("h2", null, "Historial"), h("span", { class: "aside" }, rest.length + (rest.length === 1 ? " partido" : " partidos"))),
-      months.map(g => [h("h3", { class: "month" }, monthName(g.key)), g.ms.map(matchLink)])) : null,
+      historyCal(rest)) : null,
     !played.length && !open.length ? h("section", null, note("Todavía no hay partidos. Toca “+ Partido” para crear el primero e invita a tus amigos.")) : null
   ];
+}
+// Historial como calendario: eliges el mes, los días con partido van marcados y al tocar uno ves sus partidos.
+function historyCal(rest){
+  const withM = [...new Set(rest.map(m => m.date.slice(0, 7)))].filter(k => /^\d{4}-\d{2}$/.test(k)).sort(), lastKey = withM[withM.length - 1] || today().slice(0, 7);
+  const key = /^\d{4}-\d{2}$/.test(state.calMonth || "") ? state.calMonth : lastKey, [y, mo] = key.split("-").map(Number);
+  const n = new Date(y, mo, 0).getDate(), lead = (new Date(y, mo - 1, 1).getDay() + 6) % 7, by = {}, inMonth = rest.filter(m => m.date.slice(0, 7) === key);
+  inMonth.forEach(m => { const d = +m.date.slice(8, 10); (by[d] = by[d] || []).push(m); });
+  const day = state.calDay && state.calDay.slice(0, 7) === key && by[+state.calDay.slice(8)] ? +state.calDay.slice(8) : null;
+  const go = k => { state.calMonth = k; state.calDay = null; render(); };
+  const shift = d => { const t = new Date(y, mo - 1 + d, 1); go(t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0")); };
+  const list = day ? by[day] : inMonth, nodate = rest.filter(m => !/^\d{4}-\d{2}/.test(m.date));
+  return [h("div", { class: "card" },
+      h("div", { class: "calhead" }, h("button", { type: "button", "aria-label": "Mes anterior", onclick: () => shift(-1) }, "‹"), h("b", null, monthName(key)), h("button", { type: "button", "aria-label": "Mes siguiente", onclick: () => shift(1) }, "›")),
+      h("div", { class: "cal" }, ["L", "M", "M", "J", "V", "S", "D"].map(d => h("div", { class: "dow", "aria-hidden": "true" }, d)), Array.from({ length: lead }, () => h("div", null)),
+        Array.from({ length: n }, (_, i) => { const d = i + 1, ms = by[d];
+          return ms ? h("button", { class: "cd", type: "button", "aria-pressed": String(day === d), "aria-label": d + " de " + monthName(key) + ", " + ms.length + (ms.length === 1 ? " partido" : " partidos"),
+              onclick: () => { state.calDay = day === d ? null : key + "-" + String(d).padStart(2, "0"); render(); } }, d, h("span", { class: "dots" }, ms.slice(0, 3).map(m => h("i", { class: myResult(m, me()) || "" }))))
+            : h("div", { class: "cd" }, d); })),
+      h("div", { class: "row" }, h("label", { class: "f grow", style: "margin:0" }, "Ir a un mes", h("input", { type: "month", value: key, onchange: e => { if (e.target.value) go(e.target.value); } })),
+        key !== lastKey ? h("button", { class: "btn", type: "button", style: "align-self:flex-end", onclick: () => go(lastKey) }, "Último con partidos") : null)),
+    h("h3", { class: "month" }, day ? fmtDate(key + "-" + String(day).padStart(2, "0")) : inMonth.length ? inMonth.length + (inMonth.length === 1 ? " partido en " : " partidos en ") + monthName(key) : "Sin partidos en " + monthName(key)),
+    list.map(matchLink),
+    nodate.length && !day ? [h("h3", { class: "month" }, "Sin fecha"), nodate.map(matchLink)] : null];
 }
 function monthName(key){ const [y, mo] = key.split("-").map(Number); return y ? new Date(y, mo - 1, 1).toLocaleDateString("es-CL", { month: "long", year: "numeric" }) : "Sin fecha"; }
 function viewNew(){
