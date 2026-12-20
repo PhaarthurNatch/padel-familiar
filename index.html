@@ -320,7 +320,7 @@ function h(tag, attrs, ...kids){
   return e;
 }
 const $ = id => document.getElementById(id);
-const APP_VERSION = "2.5";   // sube con cada publicación
+const APP_VERSION = "2.6";   // sube con cada publicación
 const VIEWS = ["inicio", "partidos", "nuevo", "estadisticas", "perfil", "ajustes"];
 function today(){ const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
 function fmtDate(s){
@@ -741,10 +741,10 @@ function avatarEditor(){
   const colors = (title, k, list) => strip(title,
     list.map((c, i) => h("button", { class: "sw", type: "button", style: "background:" + c, "aria-label": title + " " + (i + 1), "aria-pressed": String(String(f[k] || "").toLowerCase() === c), onclick: () => set(k, c) })));
   const only = (list, keep) => list.filter(v => keep.includes(v));
-  const body = cat === "cara" ? [opts("Género", "genero", ["hombre", "mujer"]), colors("Piel", "piel", AV_SKIN), opts("Forma de la cara", "cara", only(DIBU.CARAS_DIBU, ["ovalo", "redonda", "caja", "huevo", "pera"]))]
+  const body = cat === "cara" ? [opts("Género", "genero", ["hombre", "mujer"]), colors("Piel", "piel", AV_SKIN), opts("Forma de la cara", "cara", only(DIBU.CARAS_DIBU, ["ovalo", "redonda"]))]
     : cat === "pelo" ? [opts("Peinado", "pelo", DIBU.PELOS_DIBU), colors("Color de pelo", "colorPelo", AV_HAIR)]
     : cat === "rasgos" ? [opts("Ojos", "ojos", only(DIBU.OJOS_DIBU, ["grandes", "saltones", "separados", "medios", "altos", "punto"])), opts("Nariz", "nariz", DIBU.NARICES), opts("Cejas", "cejas", ["finas", "normales", "gruesas"])]
-    : cat === "cuerpo" ? [opts("Tipo de cuerpo", "morfologia", only(DIBU.MORFOLOGIAS, ["medio", "flaco", "fuerte", "huevo", "pera", "bajo", "alto", "cabezon"]), false, { medio: "Medio", flaco: "Flaco", fuerte: "Fuerte", huevo: "Barrigón", pera: "Caderas anchas", bajo: "Bajo y ancho", alto: "Piernas largas", cabezon: "Cabezón" }),
+    : cat === "cuerpo" ? [opts("Tipo de cuerpo", "morfologia", ["flaco", "medio", "huevo", "fuerte"].filter(v => DIBU.MORFOLOGIAS.includes(v)), false, { flaco: "Flaco", medio: "Normal", huevo: "Gordo", fuerte: "Musculoso" }),
         opts("Estatura", "talla", only(DIBU.TALLAS, ["bajito", "normal", "alto"]))]
     : cat === "pala" ? [strip("Color de la pala", AV_PALA.map((c, i) => h("button", { class: "sw", type: "button", style: "background:" + c, "aria-label": "Color de pala " + (i + 1), "aria-pressed": String((d.pala || "#dcf442") === c), onclick: () => set("pala", c) }))),
         strip("Forma", ["redonda", "lagrima", "diamante"].map(v => h("button", { class: "chip nolead opt", type: "button", "aria-pressed": String((d.palaForma || "redonda") === v), onclick: () => set("palaForma", v) }, { redonda: "Redonda", lagrima: "Lágrima", diamante: "Diamante" }[v]))),
