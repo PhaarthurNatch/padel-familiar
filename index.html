@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pádel familiar</title>
+<title>Padel Family</title>
 <meta name="description" content="Registra tus partidos de pádel, invita a los demás con un enlace y califíquense entre todos al terminar.">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0a2150">
@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Pádel">
+<meta name="apple-mobile-web-app-title" content="Padel Family">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -50,7 +50,8 @@ header.top{border-bottom:2px solid var(--line);background:var(--court-deep)}
 header.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:14px;padding-bottom:14px}
 .brand{display:flex;align-items:center;gap:10px}
 .brand .dot{width:18px;height:18px;border-radius:50%;background:var(--ball);box-shadow:inset -3px -3px 0 rgba(0,0,0,.15)}
-.brand h1{font-size:28px}
+.brand h1{font-size:28px;white-space:nowrap}
+.ver{font-size:12px;color:var(--muted);font-weight:600;align-self:flex-end;padding-bottom:3px}
 .sync{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:6px;white-space:nowrap;flex:none}
 .sync i{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
 .sync.ok i{background:var(--win)} .sync.warn i{background:var(--loss)}
@@ -194,6 +195,23 @@ details.fold>div{display:flex;flex-direction:column;gap:12px;padding-top:8px}
 .feel button{border:2px solid var(--line);background:var(--court-deep);border-radius:10px;min-height:58px;padding:4px 0;font-size:11.5px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .feel button b{font-family:var(--display);font-size:22px;line-height:1.1}
 .feel button[aria-pressed=true]{background:var(--ball);border-color:var(--ball);color:var(--ball-ink)}
+/* Amigos */
+.frow{display:flex;align-items:center;gap:10px;min-height:48px}
+.frow .av{width:36px;height:36px}
+.frow .btn{min-height:40px;padding:4px 14px;font-size:14px}
+nav.tabs a{position:relative}
+.badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--loss);color:#3a0d05;border-radius:999px;min-width:18px;height:18px;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 4px}
+/* Avatar dibujado */
+.av.pic{background:var(--panel-2);object-fit:cover;overflow:hidden}
+.userchip .av{width:34px;height:34px}
+.avprev{width:168px;height:168px;border-radius:50%;background:var(--panel-2);align-self:center;border:3px solid var(--ball)}
+.body{display:block;width:190px;height:232px;align-self:center}
+.avrow{display:flex;align-items:flex-end;justify-content:center;gap:8px}
+.avrow .avprev{width:104px;height:104px;align-self:flex-end}
+.sw{width:44px;height:44px;border-radius:50%;border:3px solid transparent;padding:0}
+.sw[aria-pressed=true]{border-color:var(--ball);outline:2px solid var(--court-deep);outline-offset:-5px}
+.optl{font-size:13px;color:var(--muted);margin-bottom:6px}
+.chip.opt{min-height:40px;padding:4px 12px;font-size:14px;font-weight:500}
 /* Selector de sección y gráficos */
 .seg{display:flex;gap:4px;background:var(--court-deep);border-radius:12px;padding:4px}
 .seg button{flex:1 1 auto;border:0;background:transparent;border-radius:9px;min-height:44px;padding:0 6px;font-size:13.5px;font-weight:600;color:var(--muted)}
@@ -236,7 +254,7 @@ a.cardlink:hover .card{background:var(--panel-2)}
 <body>
 <div class="demo" id="demo" hidden><div class="wrap">Modo demo local, sin guardar nada. Jugador activo: <select id="demo-user" aria-label="Jugador activo"></select></div></div>
 <header class="top"><div class="wrap">
-  <div class="brand"><span class="dot" aria-hidden="true"></span><h1>Pádel familiar</h1></div>
+  <div class="brand"><span class="dot" aria-hidden="true"></span><h1>Padel Family</h1><span class="ver" id="ver"></span></div>
   <div id="who"></div>
 </div></header>
 <main class="wrap" id="app"></main>
@@ -268,6 +286,7 @@ function h(tag, attrs, ...kids){
   return e;
 }
 const $ = id => document.getElementById(id);
+const APP_VERSION = "2.0";   // sube con cada publicación
 const VIEWS = ["inicio", "partidos", "nuevo", "estadisticas", "perfil"];
 function today(){ const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
 function fmtDate(s){
@@ -295,7 +314,7 @@ const DEMO = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSear
 
 /* ---------- estado ---------- */
 const state = { user: null, authReady: false, matches: {}, users: {}, got: false, slow: false, failed: false,
-  confirmDel: null, h2h: ["", ""], joinTried: {}, joinFail: {}, voteDrafts: {}, editVote: {} };
+  friends: {}, confirmDel: null, h2h: ["", ""], joinTried: {}, joinFail: {}, voteDrafts: {}, editVote: {} };
 const me = () => state.user ? state.user.uid : null;
 
 function cleanFeel(f){ const o = {}; if (f && typeof f === "object") for (const k in f) { const n = Math.round(+f[k]); if (n >= 1 && n <= 5) o[k] = n; } return o; }
@@ -342,7 +361,19 @@ const fbApi = {
   createMatch(data){ const ref = this.fs.doc(this.fs.collection(this.db, "matches")); this.fs.setDoc(ref, data).catch(saveError); return ref.id; },
   updateMatch(id, patch){ this.fs.updateDoc(this.fs.doc(this.db, "matches", id), patch).catch(saveError); },
   joinMatch(id, uid){ return this.fs.updateDoc(this.fs.doc(this.db, "matches", id), { members: this.fs.arrayUnion(uid) }); },
-  deleteMatch(id){ this.fs.deleteDoc(this.fs.doc(this.db, "matches", id)).catch(saveError); }
+  deleteMatch(id){ this.fs.deleteDoc(this.fs.doc(this.db, "matches", id)).catch(saveError); },
+  // Amistades: un documento por par de personas; nace pendiente y solo quien la recibe puede aceptarla.
+  watchFriends(uid, cb){
+    const q = this.fs.query(this.fs.collection(this.db, "friends"), this.fs.where("users", "array-contains", uid));
+    return this.fs.onSnapshot(q, snap => { const o = {}; snap.docs.forEach(d => { o[d.id] = d.data(); }); cb(o); }, () => {});
+  },
+  sendFriend(from, to){ const users = [from, to].sort(); return this.fs.setDoc(this.fs.doc(this.db, "friends", users.join("_")), { from, to, users, status: "pending", at: Date.now() }); },
+  acceptFriend(id){ return this.fs.updateDoc(this.fs.doc(this.db, "friends", id), { status: "accepted" }); },
+  removeFriend(id){ return this.fs.deleteDoc(this.fs.doc(this.db, "friends", id)); },
+  async findUsers(text){
+    const f = this.fs, s = await f.getDocs(f.query(f.collection(this.db, "users"), f.where("name", ">=", text), f.where("name", "<=", text + "\uf8ff"), f.limit(8)));
+    return s.docs.map(d => ({ uid: d.id, name: String(d.data().name || "Jugador").slice(0, 30), avatar: cleanAvatar(d.data().avatar) }));
+  }
 };
 const demoApi = {
   people: { u1: "Ana", u2: "Beto", u3: "Caro", u4: "Dani" }, store: {}, cb: null, uid: "u1", n: 0, onAuth: null,
@@ -355,18 +386,27 @@ const demoApi = {
   async signIn(){ this.onAuth({ uid: this.uid, name: this.people[this.uid] }); }, async signOut(){ this.onAuth(null); },
   emit(){ if (!this.cb) return; const o = {}; for (const k in this.store) if (this.store[k].members.includes(this.uid)) o[k] = normMatch(this.store[k]); this.cb(o, false); },
   watchMatches(uid, cb){ this.cb = cb; setTimeout(() => this.emit(), 0); return () => { this.cb = null; }; },
-  async getUser(uid){ return this.people[uid] ? { name: this.people[uid] } : null; },
-  async saveUser(uid, d){ this.people[uid] = d.name; },
+  avs: {}, async getUser(uid){ return this.people[uid] ? { name: this.people[uid], avatar: this.avs[uid] || null } : null; },
+  async saveUser(uid, d){ if (d.name) this.people[uid] = d.name; if ("avatar" in d) this.avs[uid] = d.avatar; },
   createMatch(data){ const id = "demo" + String(++this.n).padStart(4, "0"); this.store[id] = JSON.parse(JSON.stringify(data)); this.emit(); return id; },
   updateMatch(id, patch){ const m = this.store[id]; if (!m) return; for (const k in patch) { const v = JSON.parse(JSON.stringify(patch[k])); if (k.startsWith("votes.")) (m.votes = m.votes || {})[k.slice(6)] = v; else if (k.startsWith("feel.")) (m.feel = m.feel || {})[k.slice(5)] = v; else m[k] = v; } this.emit(); },
   async joinMatch(id, uid){ const m = this.store[id]; if (!m) throw { code: "not-found" }; if (!m.members.includes(uid)) m.members.push(uid); this.emit(); },
-  deleteMatch(id){ delete this.store[id]; this.emit(); }
+  deleteMatch(id){ delete this.store[id]; this.emit(); },
+  fr: {}, fcb: null,
+  femit(){ if (!this.fcb) return; const o = {}; for (const k in this.fr) if (this.fr[k].users.includes(this.uid)) o[k] = Object.assign({}, this.fr[k]); this.fcb(o); },
+  watchFriends(uid, cb){ this.fcb = cb; setTimeout(() => this.femit(), 0); return () => { this.fcb = null; }; },
+  async sendFriend(from, to){ const users = [from, to].sort(), id = users.join("_"); if (this.fr[id]) throw { code: "permission-denied" }; this.fr[id] = { from, to, users, status: "pending", at: Date.now() }; this.femit(); },
+  async acceptFriend(id){ if (this.fr[id].to !== this.uid) throw { code: "permission-denied" }; this.fr[id].status = "accepted"; this.femit(); },
+  async removeFriend(id){ delete this.fr[id]; this.femit(); },
+  async findUsers(text){ return Object.keys(this.people).filter(k => this.people[k].startsWith(text)).map(k => ({ uid: k, name: this.people[k], avatar: this.avs[k] || null })); }
 };
 const api = DEMO ? demoApi : fbApi;
 
-let unwatch = null, slowT = null;
+let unwatch = null, slowT = null, unwatchF = null;
 async function onAuth(user){
   if (unwatch) { unwatch(); unwatch = null; }
+  if (unwatchF) { unwatchF(); unwatchF = null; }
+  state.friends = {}; state.fFound = null;
   clearTimeout(slowT);
   Object.assign(state, { user, authReady: true, matches: {}, got: false, slow: false, failed: false, joinTried: {}, joinFail: {}, voteDrafts: {}, editVote: {} });
   if (!user) { render(); return; }
@@ -374,7 +414,7 @@ async function onAuth(user){
   render();
   try { // el nombre guardado en el perfil manda sobre el de Google
     const saved = await api.getUser(user.uid);
-    if (saved && saved.name) { state.users[user.uid] = { name: String(saved.name).slice(0, 30) }; user.name = state.users[user.uid].name; }
+    if (saved && saved.name) { state.users[user.uid] = { name: String(saved.name).slice(0, 30), avatar: cleanAvatar(saved.avatar) }; user.name = state.users[user.uid].name; }
     else await api.saveUser(user.uid, { name: user.name });
   } catch (e) {}
   if (me() !== user.uid) return;
@@ -384,12 +424,14 @@ async function onAuth(user){
     if (!fromCache) { clearTimeout(slowT); state.slow = false; }
     loadNames(); render(true);
   }, () => { clearTimeout(slowT); state.failed = true; state.got = true; render(); });
+  unwatchF = api.watchFriends(user.uid, o => { state.friends = o; loadNames(); render(true); });
   render();
 }
 const asked = {};
 function loadNames(){
   const need = new Set(); for (const m of Object.values(state.matches)) m.members.forEach(u => { if (!state.users[u] && !asked[u]) need.add(u); });
-  need.forEach(async u => { asked[u] = true; try { const d = await api.getUser(u); state.users[u] = { name: d && d.name ? String(d.name).slice(0, 30) : "Jugador" }; render(true); } catch (e) { asked[u] = false; } });
+  for (const f of Object.values(state.friends)) (f.users || []).forEach(u => { if (!state.users[u] && !asked[u]) need.add(u); });
+  need.forEach(async u => { asked[u] = true; try { const d = await api.getUser(u); state.users[u] = { name: d && d.name ? String(d.name).slice(0, 30) : "Jugador", avatar: cleanAvatar(d && d.avatar) }; render(true); } catch (e) { asked[u] = false; } });
 }
 // Aplica el cambio en pantalla al instante y lo envía a la base de datos.
 function patchMatch(id, patch){
@@ -495,7 +537,104 @@ const RES = { g: ["G", "Ganado"], e: ["E", "Empate"], p: ["P", "Perdido"] };
 const fmtAvg = n => n == null ? "—" : n.toFixed(1).replace(".", ",");
 
 /* ---------- piezas de interfaz ---------- */
-function avatar(k){ const n = pname(k).trim(); return h("span", { class: "av c" + colorOf(k), "aria-hidden": "true" }, (n[0] || "?").toUpperCase() + (n[1] || "").toLowerCase()); }
+function avatar(k){
+  const a = state.users[k] && state.users[k].avatar, src = a ? avatarImg(k, a) : null;
+  if (src) return h("img", { class: "av pic", src, alt: "", "aria-hidden": "true" });
+  const n = pname(k).trim(); return h("span", { class: "av c" + colorOf(k), "aria-hidden": "true" }, (n[0] || "?").toUpperCase() + (n[1] || "").toLowerCase());
+}
+
+/* ---------- avatar dibujado: usa el generador de personajes (carpeta avatar/), que se carga solo cuando hace falta ---------- */
+let DIBU = null, dibuAsked = false;
+function loadDibu(){ if (dibuAsked) return; dibuAsked = true; import("./avatar/dibu.js").then(m => { DIBU = m; render(true); }).catch(() => { dibuAsked = false; }); }
+const AV_FIELDS = ["genero", "piel", "cara", "pelo", "colorPelo", "ojos", "nariz", "cejas", "barba", "bigote", "gafas", "sombrero", "prenda", "ropa"];
+function cleanAvatar(a){
+  if (!a || typeof a !== "object") return null; const o = {};
+  for (const k of [...AV_FIELDS, "semilla"]) { const v = a[k]; if (v === null) o[k] = null; else if (typeof v === "string" && /^[#\w-]{1,24}$/.test(v)) o[k] = v; }
+  return Object.keys(o).length ? o : null;
+}
+const avCache = {};
+function avatarImg(k, a){
+  if (!DIBU) { loadDibu(); return null; }
+  const key = JSON.stringify(a); if (avCache[key]) return avCache[key];
+  try { const c = document.createElement("canvas"); c.width = c.height = 112; DIBU.retratoDibu(c.getContext("2d"), Object.assign({ semilla: k }, a), 56, 58, 112, { expresion: "contento" }); return avCache[key] = c.toDataURL(); }
+  catch (e) { return null; }
+}
+// Personaje de cuerpo entero, animado y con su paleta de pádel. Un solo ciclo de animación mueve todos los que haya en pantalla.
+function drawRacket(g, x, y, ang, color){
+  g.save(); g.translate(x, y); g.rotate(ang); g.lineJoin = g.lineCap = "round"; g.strokeStyle = "#1e1a22"; g.lineWidth = 9;
+  g.fillStyle = "#1e1a22"; g.beginPath(); g.roundRect(-13, -92, 26, 104, 10); g.fill(); g.stroke();                 // mango
+  g.fillStyle = color; g.beginPath(); g.ellipse(0, -176, 74, 92, 0, 0, Math.PI * 2); g.fill(); g.stroke();          // cabeza
+  g.fillStyle = "rgba(20,20,30,.55)"; for (let r = -2; r <= 2; r++) for (let c = -2; c <= 2; c++) { if (Math.abs(r) + Math.abs(c) > 3) continue; g.beginPath(); g.arc(c * 22, -176 + r * 26, 6, 0, Math.PI * 2); g.fill(); }
+  g.restore();
+}
+function animState(t){
+  const sw = Math.sin(t * 2.2), bl = t % 3.4;
+  return { expresion: "contento", t, hervor: Math.floor(t * 5), parpadeo: bl < 0.14 ? 1 - Math.abs(bl - 0.07) / 0.07 : 0, mira: [0.5 * Math.sin(t * 0.7), 0.15 * Math.sin(t * 1.1)],
+    ladeo: 4 * Math.sin(t * 1.1), brazoDer: { hombro: 62 + 22 * sw, codo: 58 + 18 * Math.sin(t * 2.2 + 0.8) }, brazoIzq: { hombro: 14 + 5 * Math.sin(t * 1.6), codo: 12 } };
+}
+function drawBody(cv, t){
+  const g = cv.getContext("2d"), L = DIBU.LIENZO_DIBU, e = animState(t), A = cv._asp;
+  if (!cv._alto) cv._alto = L.suelo - DIBU.anclasDibu(A, {}).tope[1];          // alto del personaje: se encuadra a su medida, con aire para la paleta
+  const k = Math.min((cv.height - 16) / (cv._alto * 1.42), cv.width / (cv._alto * 1.05));
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.setTransform(k, 0, 0, k, cv.width * 0.44 - L.cx * k, cv.height - 8 - L.suelo * k);
+  const an = DIBU.anclasDibu(A, e); DIBU.dibujarDibu(g, A, e);
+  drawRacket(g, an.manoDer[0], an.manoDer[1], (20 + 16 * Math.sin(t * 2.2 + 0.4)) * Math.PI / 180, A.ficha.ropa2 || "#dcf442");
+}
+function bodyCanvas(k, a){
+  if (!DIBU) { loadDibu(); return null; }
+  const cv = h("canvas", { class: "body", width: "380", height: "464", role: "img", "aria-label": "Personaje de " + pname(k) + " con su paleta", "data-anim": "1" });
+  try { cv._asp = DIBU.crearAspectoDibu(Object.assign({ semilla: k }, a)); drawBody(cv, 0.6); } catch (err) { return null; }
+  startAnim(); return cv;
+}
+let animOn = false, animLast = 0;
+function startAnim(){
+  if (animOn || matchMedia("(prefers-reduced-motion: reduce)").matches) return; animOn = true;
+  const tick = ms => {
+    const list = document.querySelectorAll("canvas[data-anim]");
+    if (!list.length && ms - animLast > 1500) { animOn = false; return; }
+    if (list.length && ms - animLast > 40 && !document.hidden) { animLast = ms; list.forEach(cv => { try { if (cv._asp) drawBody(cv, ms / 1000); } catch (e) {} }); }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(ms => { animLast = ms; tick(ms); });
+}
+const AV_WORDS = { ovalo: "Óvalo", nino: "Niño", tupe: "Tupé", mono: "Moño", cuna: "Cuña", monoculo: "Monóculo", panuelo: "Pañuelo", bombin: "Bombín", policia: "Policía", faraon: "Faraón", napoleon: "Napoleón", sol: "De sol", ala: "Ala ancha", ducha: "De ducha", pincho: "Pinchos", corona: "Coronilla" };
+const avWord = v => v == null ? "Sin" : AV_WORDS[v] || (v[0].toUpperCase() + v.slice(1).replace(/_/g, " "));
+const AV_SKIN = ["#f6d5bb", "#f2c7a6", "#f0c39c", "#e9b48e", "#d99c70", "#bf8259", "#99613f", "#7a4a30"];
+const AV_HAIR = ["#1e1a22", "#4a2f1d", "#7a4a2a", "#b8732e", "#d9a441", "#c8452c", "#9a9a9a", "#f0f0f0"];
+const AV_CLOTH = ["#dcf442", "#f4f7fc", "#2f6fd6", "#d84a3a", "#2fae5a", "#f08a2c", "#8a5bd6", "#1e1a22"];
+function avatarEditor(){
+  const u = me(), saved = state.users[u] && state.users[u].avatar;
+  if (!state.avOpen) return h("div", { class: "card" }, saved ? bodyCanvas(u, saved) : null, h("div", { class: "row" }, avatar(u), h("b", { class: "grow" }, saved ? pname(u) : "Todavía no tienes avatar"),
+    h("button", { class: "btn", type: "button", onclick: () => { state.avOpen = true; state.avDraft = Object.assign({ semilla: u }, saved || {}); loadDibu(); render(); } }, saved ? "Cambiar" : "Crear avatar")));
+  if (!DIBU) { loadDibu(); return note("Cargando el creador de avatares…"); }
+  const d = state.avDraft, f = DIBU.crearAspectoDibu(Object.assign({ hervor: false }, d)).ficha, cat = state.avCat || "cara";
+  const set = (k, v) => { d[k] = v; render(); };
+  const opts = (title, k, list, none) => h("div", null, h("div", { class: "optl" }, title), h("div", { class: "chips", role: "group", "aria-label": title },
+    [...(none ? [null] : []), ...list].map(v => h("button", { class: "chip nolead opt", type: "button", "aria-pressed": String((f[k] ?? null) === v), onclick: () => set(k, v) }, avWord(v)))));
+  const colors = (title, k, list) => h("div", null, h("div", { class: "optl" }, title), h("div", { class: "chips", role: "group", "aria-label": title },
+    list.map((c, i) => h("button", { class: "sw", type: "button", style: "background:" + c, "aria-label": title + " " + (i + 1), "aria-pressed": String(String(f[k] || "").toLowerCase() === c), onclick: () => set(k, c) }))));
+  const only = (list, keep) => list.filter(v => keep.includes(v));
+  const body = cat === "cara" ? [opts("Género", "genero", ["hombre", "mujer"]), colors("Piel", "piel", AV_SKIN), opts("Forma de la cara", "cara", only(DIBU.CARAS_DIBU, ["ovalo", "redonda", "caja", "huevo", "pera"]))]
+    : cat === "pelo" ? [opts("Peinado", "pelo", DIBU.PELOS_DIBU), colors("Color de pelo", "colorPelo", AV_HAIR)]
+    : cat === "rasgos" ? [opts("Ojos", "ojos", only(DIBU.OJOS_DIBU, ["grandes", "saltones", "separados", "medios", "altos", "punto"])), opts("Nariz", "nariz", DIBU.NARICES), opts("Cejas", "cejas", ["finas", "normales", "gruesas"])]
+    : cat === "extras" ? [opts("Barba", "barba", DIBU.BARBAS, true), opts("Bigote", "bigote", DIBU.BIGOTES, true), opts("Lentes", "gafas", DIBU.GAFAS_DIBU, true)]
+    : [opts("Gorro", "sombrero", DIBU.SOMBREROS_DIBU, true), opts("Ropa", "prenda", only(DIBU.PRENDAS, ["camiseta", "polo", "camisa", "sudadera", "jersey", "chaqueta", "tirantes"])), colors("Color de la ropa", "ropa", AV_CLOTH)];
+  const cv = h("canvas", { class: "avprev", width: "336", height: "336", role: "img", "aria-label": "Vista previa de tu avatar" });
+  try { DIBU.retratoDibu(cv.getContext("2d"), Object.assign({}, d), 168, 174, 336, { expresion: "contento" }); } catch (e) {}
+  return h("div", { class: "card" }, h("h3", { style: "font-size:20px" }, "Tu avatar"), h("div", { class: "avrow" }, bodyCanvas(u, d), cv),
+    h("p", { class: "muted small", style: "margin:0;text-align:center" }, "El círculo es tu foto de perfil."),
+    h("div", { class: "seg", role: "group", "aria-label": "Qué cambiar" }, [["cara", "Cara"], ["pelo", "Pelo"], ["rasgos", "Rasgos"], ["extras", "Barba"], ["ropa", "Ropa"]].map(([k, t]) =>
+      h("button", { type: "button", "aria-pressed": String(k === cat), onclick: () => { state.avCat = k; render(); } }, t))),
+    body,
+    h("div", { class: "row" },
+      h("button", { class: "btn primary", type: "button", onclick: async () => {
+        const out = { semilla: String(d.semilla) }; AV_FIELDS.forEach(k => { out[k] = f[k] ?? null; }); const av = cleanAvatar(out);
+        try { await api.saveUser(u, { avatar: av }); state.users[u] = Object.assign({}, state.users[u], { avatar: av }); state.avOpen = false; toast("Avatar guardado."); render(); } catch (err) { saveError(err); } } }, "Guardar avatar"),
+      h("button", { class: "btn", type: "button", onclick: () => { state.avDraft = { semilla: "r" + Math.random().toString(36).slice(2, 9) }; render(); } }, "Al azar"),
+      h("button", { class: "btn", type: "button", onclick: () => { state.avOpen = false; render(); } }, "Cancelar"),
+      saved ? h("button", { class: "btn danger", type: "button", onclick: async () => {
+        try { await api.saveUser(u, { avatar: null }); state.users[u] = Object.assign({}, state.users[u], { avatar: null }); state.avOpen = false; toast("Avatar quitado."); render(); } catch (err) { saveError(err); } } }, "Quitar") : null));
+}
 function label(k){ return pname(k) + (k === me() ? " (tú)" : ""); }
 function board(m, big){
   const r = result(m), sets = m.sets.length ? m.sets : m.setScore ? [m.setScore] : [{ a: 0, b: 0 }];
@@ -605,6 +744,8 @@ function teamsCard(id, m){
     h("div", { class: "chips" }, pool.map(k => { const placed = sel.includes(k);
       return h("button", { class: "chip" + (full && !placed ? " dim" : ""), type: "button", disabled: placed, "data-drag": placed ? null : k,
         onclick: () => full ? toast("La cancha está completa. Arrastra a " + pname(k) + " sobre quien quieras reemplazar.") : place(k) }, avatar(k), label(k)); })),
+    friendLists().friends.filter(x => !m.members.includes(x.uid)).length ? h("div", null, h("div", { class: "optl" }, "Suma a un amigo sin mandarle el enlace"),
+      h("div", { class: "chips" }, friendLists().friends.filter(x => !m.members.includes(x.uid)).map(x => h("button", { class: "chip", type: "button", onclick: () => { patchMatch(id, { members: [...m.members, x.uid] }); toast(pname(x.uid) + " ya ve este partido."); } }, avatar(x.uid), "+ " + pname(x.uid))))) : null,
     h("form", { class: "row", onsubmit: e => {
         e.preventDefault(); const v = $("guest-name").value.trim().slice(0, 30);
         if (!v) return; if (m.guests.includes(v)) return toast("Ese invitado ya está en la lista.");
@@ -813,7 +954,8 @@ function viewStats(){
   let body;
   if (tab === "evo") {
     const who = ids.includes(state.who) ? state.who : ids.includes(me()) ? me() : ids[0];
-    body = [h("div", { class: "chips", role: "group", "aria-label": "Jugador" }, ids.map(k => h("button", { class: "chip", type: "button", "aria-pressed": String(k === who), onclick: () => { state.who = k; render(); } }, avatar(k), label(k)))), evolution(who)];
+    body = [h("div", { class: "chips", role: "group", "aria-label": "Jugador" }, ids.map(k => h("button", { class: "chip", type: "button", "aria-pressed": String(k === who), onclick: () => { state.who = k; render(); } }, avatar(k), label(k)))),
+      state.users[who] && state.users[who].avatar ? h("div", { class: "card" }, bodyCanvas(who, state.users[who].avatar), h("b", { style: "text-align:center" }, pname(who))) : null, evolution(who)];
   } else if (tab === "rank") {
     body = [h("p", { class: "muted small", style: "margin:0" }, "Ordenado por % de victorias. Toca un jugador para ver más."),
       order.map((x, i) => h("button", { class: "rank", type: "button", "aria-expanded": String(state.openRank === x.id), onclick: () => { state.openRank = state.openRank === x.id ? null : x.id; render(); } },
@@ -847,9 +989,10 @@ function viewProfile(){
     [fmtAvg(so.selfN ? so.self / so.selfN : null), "Nota que te pones tú"], [fmtAvg(so.othersN ? so.others / so.othersN : null), "Nota que te ponen los demás"]] : [];
   return [h("section", null,
     h("div", { class: "sec-head" }, h("h2", null, "Tu perfil")),
+    avatarEditor(), friendsCard(),
     h("form", { class: "card", onsubmit: async e => {
         e.preventDefault(); const v = $("my-name").value.trim().slice(0, 30); if (!v) return toast("Escribe un nombre.");
-        try { await api.saveUser(u, { name: v }); state.users[u] = { name: v }; state.user.name = v; toast("Nombre actualizado."); render(); } catch (err) { saveError(err); }
+        try { await api.saveUser(u, { name: v }); state.users[u] = Object.assign({}, state.users[u], { name: v }); state.user.name = v; toast("Nombre actualizado."); render(); } catch (err) { saveError(err); }
       } },
       h("label", { class: "f" }, "Tu nombre en los partidos", h("input", { type: "text", id: "my-name", value: pname(u), maxlength: "30", autocomplete: "off" })),
       h("div", { class: "row" }, h("button", { class: "btn", type: "submit" }, "Guardar nombre"),
@@ -859,6 +1002,55 @@ function viewProfile(){
     h("details", { class: "card fold", open: state.oldOpen || !!IMP.data, ontoggle: e => { state.oldOpen = e.target.open; } },
       h("summary", null, "Partidos antiguos: importar y compartir"), h("div", null, shareHistoryCard(), importCard())),
     installCard())];
+}
+
+/* ---------- amigos: solicitud pendiente hasta que la otra persona acepta ---------- */
+const fid = (a, b) => [a, b].sort().join("_");
+function friendLists(){
+  const u = me(), o = { friends: [], incoming: [], outgoing: [] };
+  for (const [id, f] of Object.entries(state.friends)) { const other = f.from === u ? f.to : f.from;
+    if (f.status === "accepted") o.friends.push({ id, uid: other }); else if (f.to === u) o.incoming.push({ id, uid: other }); else o.outgoing.push({ id, uid: other }); }
+  return o;
+}
+async function askFriend(uid){
+  try { await api.sendFriend(me(), uid); toast("Solicitud enviada a " + pname(uid) + "."); } catch (e) { toast("No se pudo enviar. Puede que ya haya una solicitud entre ustedes."); }
+}
+async function friendDo(fn, msg){ try { await fn(); if (msg) toast(msg); } catch (e) { saveError(e); } }
+function friendsCard(){
+  const u = me(), L = friendLists(), known = new Set(Object.values(state.friends).flatMap(f => f.users));
+  const played = [...new Set(Object.values(state.matches).flatMap(m => m.members))].filter(k => k !== u && !known.has(k));
+  const row = (k, ...btns) => h("div", { class: "frow" }, avatar(k), h("b", { class: "grow" }, pname(k)), btns);
+  const link = location.origin + location.pathname + "#a-" + u;
+  return h("div", { class: "card" }, h("h3", { style: "font-size:20px" }, "Amigos"),
+    L.incoming.length ? [h("div", { class: "optl" }, "Solicitudes que te llegaron"), L.incoming.map(x => row(x.uid,
+      h("button", { class: "btn primary", type: "button", onclick: () => friendDo(() => api.acceptFriend(x.id), "Ahora son amigos.") }, "Aceptar"),
+      h("button", { class: "btn", type: "button", onclick: () => friendDo(() => api.removeFriend(x.id)) }, "Rechazar")))] : null,
+    L.friends.length ? [h("div", { class: "optl" }, "Tus amigos"), L.friends.map(x => row(x.uid, state.confirmF === x.id
+      ? [h("button", { class: "btn danger", type: "button", onclick: () => { state.confirmF = null; friendDo(() => api.removeFriend(x.id), "Ya no son amigos."); } }, "Sí, quitar"), h("button", { class: "btn", type: "button", onclick: () => { state.confirmF = null; render(); } }, "No")]
+      : h("button", { class: "btn", type: "button", onclick: () => { state.confirmF = x.id; render(); } }, "Quitar")))] : h("p", { class: "muted small", style: "margin:0" }, "Todavía no tienes amigos agregados."),
+    L.outgoing.length ? [h("div", { class: "optl" }, "Solicitudes enviadas, esperando respuesta"), L.outgoing.map(x => row(x.uid, h("span", { class: "pill" }, "Pendiente"),
+      h("button", { class: "btn", type: "button", onclick: () => friendDo(() => api.removeFriend(x.id), "Solicitud cancelada.") }, "Cancelar")))] : null,
+    played.length ? [h("div", { class: "optl" }, "Jugaste con ellos"), played.map(k => row(k, h("button", { class: "btn", type: "button", onclick: () => askFriend(k) }, "Agregar")))] : null,
+    h("form", { class: "row", onsubmit: async e => { e.preventDefault(); const q = $("f-q").value.trim(); if (q.length < 2) return toast("Escribe al menos 2 letras del nombre.");
+        try { state.fFound = (await api.findUsers(q)).filter(x => x.uid !== u); state.fFound.forEach(x => { if (!state.users[x.uid]) state.users[x.uid] = { name: x.name, avatar: x.avatar }; }); } catch (err) { state.fFound = []; }
+        render(); } },
+      h("div", { class: "grow" }, h("input", { type: "text", id: "f-q", placeholder: "Buscar por nombre", maxlength: "30", "aria-label": "Buscar persona por nombre", autocomplete: "off" })),
+      h("button", { class: "btn", type: "submit" }, "Buscar")),
+    state.fFound ? (state.fFound.length ? state.fFound.map(x => row(x.uid, known.has(x.uid) ? h("span", { class: "pill" }, state.friends[fid(u, x.uid)].status === "accepted" ? "Amigos" : "Pendiente")
+      : h("button", { class: "btn", type: "button", onclick: () => askFriend(x.uid) }, "Agregar"))) : h("p", { class: "muted small", style: "margin:0" }, "Nadie con ese nombre. Escríbelo tal cual, con mayúsculas, o comparte tu enlace.")) : null,
+    h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: async () => { try { await navigator.clipboard.writeText(link); toast("Enlace copiado. Quien lo abra puede mandarte una solicitud."); } catch (e) { toast("No se pudo copiar."); } } }, "Copiar mi enlace de amistad")));
+}
+function viewFriendLink(uid){
+  const u = me(), f = state.friends[fid(u, uid)];
+  if (!state.users[uid] && !asked[uid]) { asked[uid] = true; api.getUser(uid).then(d => { state.users[uid] = { name: d && d.name ? String(d.name).slice(0, 30) : "Jugador", avatar: cleanAvatar(d && d.avatar) }; render(); }).catch(() => {}); }
+  return [h("section", null, h("div", { class: "sec-head" }, h("h2", null, "Solicitud de amistad")),
+    h("div", { class: "card" }, uid === u ? h("p", { style: "margin:0" }, "Este es tu propio enlace. Mándaselo a otra persona.")
+      : [h("div", { class: "frow" }, avatar(uid), h("b", { class: "grow" }, pname(uid))),
+        !f ? h("div", null, h("button", { class: "btn primary", type: "button", onclick: () => askFriend(uid) }, "Enviar solicitud"))
+        : f.status === "accepted" ? h("p", { style: "margin:0" }, "Ya son amigos.")
+        : f.to === u ? h("div", null, h("button", { class: "btn primary", type: "button", onclick: () => friendDo(() => api.acceptFriend(fid(u, uid)), "Ahora son amigos.") }, "Aceptar su solicitud"))
+        : h("p", { style: "margin:0" }, "Solicitud enviada. Falta que la acepte.")],
+      h("div", null, h("a", { class: "btn", href: "#perfil", style: "display:inline-flex;align-items:center;text-decoration:none" }, "Ir a mi perfil"))))];
 }
 
 /* ---------- partidos antiguos: importar, compartir y reclamar tu nombre ---------- */
@@ -1038,13 +1230,16 @@ function installBanner(){
 
 /* ---------- render y rutas ---------- */
 function route(){ const x = location.hash.slice(1); if (/^p-[A-Za-z0-9]{6,40}$/.test(x)) return { v: "partido", id: x.slice(2) };
+  if (/^a-[A-Za-z0-9]{2,40}$/.test(x)) return { v: "amigo", uid: x.slice(2) };
   if (/^h-[A-Za-z0-9.]{6,2400}$/.test(x)) return { v: "historial", ids: [...new Set(x.slice(2).split(".").filter(i => /^[A-Za-z0-9]{6,40}$/.test(i)))].slice(0, 100) }; return { v: VIEWS.includes(x) ? x : "inicio" }; }
 function render(fromData){
   const r = route(), ae = document.activeElement;
   // No reconstruir mientras alguien escribe en un campo.
   if (fromData && ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && $("app").contains(ae)) return;
-  const tabOf = r.v === "partidos" || r.v === "partido" || r.v === "nuevo" || r.v === "historial" ? "inicio" : r.v;
+  const tabOf = r.v === "amigo" ? "perfil" : r.v === "partidos" || r.v === "partido" || r.v === "nuevo" || r.v === "historial" ? "inicio" : r.v;
   const fab = !!state.user && state.got && (tabOf === "inicio" && r.v !== "partido" && r.v !== "nuevo" && r.v !== "historial");
+  const pt = document.querySelector('nav.tabs a[data-v="perfil"]'), nIn = state.user ? friendLists().incoming.length : 0, old = pt.querySelector(".badge");
+  if (old) old.remove(); if (nIn) pt.append(h("span", { class: "badge", "aria-label": nIn + " solicitudes de amistad" }, nIn));
   $("fab").hidden = !fab; document.body.classList.toggle("has-fab", fab);
   document.querySelectorAll("nav.tabs a").forEach(a => { if (a.dataset.v === tabOf) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   $("who").replaceChildren(...(state.user ? [h("a", { class: "userchip", href: "#perfil" }, avatar(me()), pname(me()))] : []));
@@ -1054,12 +1249,13 @@ function render(fromData){
   else if (!state.user) kids = viewSignIn(r.v === "partido" || r.v === "historial");
   else if (state.failed) kids = [h("section", null, note("No se pudo abrir tus partidos. Vuelve a cargar la página; si sigue igual, cierra sesión y entra de nuevo."))];
   else if (!state.got) kids = [h("section", null, note(state.slow ? "Todavía no se puede llegar a los datos. La página sigue intentando; revisa tu conexión." : "Cargando tus partidos…"))];
-  else kids = r.v === "historial" ? viewHistoryJoin(r.ids) : r.v === "partido" ? viewMatch(r.id) : r.v === "nuevo" ? viewNew() : r.v === "estadisticas" ? viewStats() : r.v === "perfil" ? viewProfile() : viewHome();
+  else kids = r.v === "amigo" ? viewFriendLink(r.uid) : r.v === "historial" ? viewHistoryJoin(r.ids) : r.v === "partido" ? viewMatch(r.id) : r.v === "nuevo" ? viewNew() : r.v === "estadisticas" ? viewStats() : r.v === "perfil" ? viewProfile() : viewHome();
   if (state.authReady && r.v !== "perfil") kids.unshift(installBanner());
   $("app").replaceChildren(...kids.filter(Boolean));
 }
 // Tocar la pestaña donde ya estás vuelve arriba.
 document.querySelector("nav.tabs").addEventListener("click", e => { const a = e.target.closest("a"); if (a && a.getAttribute("href") === location.hash) window.scrollTo(0, 0); });
+$("ver").textContent = "v" + APP_VERSION;
 addEventListener("hashchange", () => { state.confirmDel = null; render(); window.scrollTo(0, 0); });
 render();
 if ("serviceWorker" in navigator && !DEMO && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});

@@ -9,6 +9,23 @@ service cloud.firestore {
       allow write: if signedIn() && request.auth.uid == uid;
     }
 
+    // Amistades: el documento se llama con los dos uid ordenados. Nace pendiente; solo quien la recibe puede aceptarla.
+    match /friends/{id} {
+      allow read: if signedIn() && request.auth.uid in resource.data.users;
+      allow create: if signedIn()
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to != request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.users.size() == 2
+        && request.resource.data.users.hasAll([request.resource.data.from, request.resource.data.to])
+        && id == request.resource.data.users[0] + '_' + request.resource.data.users[1]
+        && request.resource.data.users[0] < request.resource.data.users[1];
+      allow update: if signedIn()
+        && resource.data.to == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status == 'accepted';
+      allow delete: if signedIn() && request.auth.uid in resource.data.users;
+    }
     match /matches/{id} {
       // Abrir un partido por su enlace (el id es imposible de adivinar).
       allow get: if signedIn();
