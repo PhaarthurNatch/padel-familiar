@@ -187,6 +187,7 @@ a.cardlink:hover .card{background:var(--panel-2)}
 .hero{font-size:44px}
 [data-drag]{touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .chip.dim{opacity:.6}
+.card.install{border:2px solid var(--ball)}
 .chip.ghost{position:fixed;z-index:20;pointer-events:none;transform:translate(-50%,-50%) scale(1.08);background:var(--ball);border-color:var(--ball);color:var(--ball-ink);box-shadow:0 8px 20px rgba(0,0,0,.35)}
 .slot.over{border-style:solid;border-color:var(--ball);background:rgba(220,244,66,.22)}
 </style>
@@ -510,7 +511,14 @@ function viewNew(){
       h("label", { class: "f" }, "Fecha", h("input", { type: "date", id: "n-date", value: today() })),
       h("label", { class: "f" }, "Lugar (opcional)", h("input", { type: "text", id: "n-place", maxlength: "60", list: "places", placeholder: "Club o cancha", autocomplete: "off" })),
       h("datalist", { id: "places" }, places.map(p => h("option", { value: p }))),
-      h("div", null, h("button", { class: "btn primary", type: "submit" }, "Crear partido"))))];
+      h("div", null, h("button", { class: "btn primary", type: "submit" }, "Crear partido"))),
+    h("form", { class: "card", onsubmit: e => {
+        e.preventDefault(); const m = /p-([A-Za-z0-9]{6,40})/.exec($("join-link").value);
+        if (!m) return toast("Ese enlace no es de un partido. Pega el enlace completo que te mandaron.");
+        location.hash = "#p-" + m[1];
+      } },
+      h("label", { class: "f" }, "¿Te mandaron un enlace? Pégalo aquí para unirte", h("input", { type: "text", id: "join-link", placeholder: "Enlace de invitación", autocomplete: "off" })),
+      h("div", null, h("button", { class: "btn", type: "submit" }, "Unirme al partido"))))];
 }
 function inviteCard(id){
   const link = location.origin + location.pathname + "#p-" + id;
@@ -737,6 +745,23 @@ function installCard(){
         : "En Chrome, abre el menú ⋮ y elige “Instalar app” o “Agregar a pantalla de inicio”."));
 }
 
+// Aviso que aparece solo al entrar. El navegador no deja abrir su diálogo de instalación sin un toque,
+// así que el aviso trae el botón; "Ahora no" lo esconde por una semana.
+const LATER = "padel-instalar-despues";
+function installBanner(){
+  if (DEMO || standalone()) return null;
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  if (!installEvt && !ios) return null;
+  try { if (Date.now() - (+localStorage.getItem(LATER) || 0) < 7 * 864e5) return null; } catch (e) {}
+  return h("div", { class: "card install" },
+    h("h3", { style: "font-size:22px" }, "Instala Pádel familiar en tu teléfono"),
+    h("p", { class: "small", style: "margin:0" }, ios ? "Para tenerla como app: en Safari toca el botón Compartir y elige “Agregar a inicio”."
+      : "Queda con su ícono en tu pantalla de inicio y los enlaces de invitación se abren directo en ella."),
+    h("div", { class: "row" },
+      installEvt ? h("button", { class: "btn primary", type: "button", onclick: async () => { const ev = installEvt; installEvt = null; try { await ev.prompt(); } catch (e) {} render(); } }, "Instalar") : null,
+      h("button", { class: "btn", type: "button", onclick: () => { try { localStorage.setItem(LATER, String(Date.now())); } catch (e) {} render(); } }, installEvt ? "Ahora no" : "Entendido")));
+}
+
 /* ---------- render y rutas ---------- */
 function route(){ const x = location.hash.slice(1); if (/^p-[A-Za-z0-9]{6,40}$/.test(x)) return { v: "partido", id: x.slice(2) }; return { v: VIEWS.includes(x) ? x : "inicio" }; }
 function render(fromData){
@@ -752,6 +777,7 @@ function render(fromData){
   else if (state.failed) kids = [h("section", null, note("No se pudo abrir tus partidos. Vuelve a cargar la página; si sigue igual, cierra sesión y entra de nuevo."))];
   else if (!state.got) kids = [h("section", null, note(state.slow ? "Todavía no se puede llegar a los datos. La página sigue intentando; revisa tu conexión." : "Cargando tus partidos…"))];
   else kids = r.v === "partido" ? viewMatch(r.id) : r.v === "partidos" ? viewMatches() : r.v === "nuevo" ? viewNew() : r.v === "estadisticas" ? viewStats() : r.v === "perfil" ? viewProfile() : viewHome();
+  if (state.authReady && r.v !== "perfil") kids.unshift(installBanner());
   $("app").replaceChildren(...kids.filter(Boolean));
 }
 addEventListener("hashchange", () => { state.confirmDel = null; render(); window.scrollTo(0, 0); });
