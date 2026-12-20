@@ -316,7 +316,7 @@ function normMatch(d){
     // Partidos antiguos: solo se sabe cuántos sets ganó cada pareja, y el MVP y la jugada ya venían decididos.
     setScore: d?.setScore && typeof d.setScore === "object" ? { a: Math.max(0, Math.min(9, +d.setScore.a || 0)), b: Math.max(0, Math.min(9, +d.setScore.b || 0)) } : null,
     winner: d?.winner === "a" || d?.winner === "b" ? d.winner : null,
-    legacy: d?.legacy && typeof d.legacy === "object" ? { mvp: typeof d.legacy.mvp === "string" ? d.legacy.mvp : null, play: String(d.legacy.play ?? ""), playBy: typeof d.legacy.playBy === "string" ? d.legacy.playBy : null } : null,
+    legacy: d?.legacy && typeof d.legacy === "object" ? { mvp: typeof d.legacy.mvp === "string" ? d.legacy.mvp : null, play: String(d.legacy.play ?? ""), playBy: (Array.isArray(d.legacy.playBy) ? d.legacy.playBy : [d.legacy.playBy]).filter(x => typeof x === "string" && x).slice(0, 4) } : null,
     notes: String(d?.notes ?? ""), importKey: typeof d?.importKey === "string" ? d.importKey : "" };
 }
 
@@ -436,7 +436,7 @@ function allStats(){
       if (r.w === null) { s.e++; s.form.push("d"); } else if (r.w === side) { s.g++; s.form.push("w"); } else { s.p++; s.form.push("l"); }
     }
     mvpOf(m).ids.forEach(id => get(id).mvp++);
-    if (m.legacy && m.legacy.play && m.legacy.playBy && ps.includes(m.legacy.playBy)) get(m.legacy.playBy).plays++;
+    if (m.legacy && m.legacy.play) m.legacy.playBy.forEach(k => { if (ps.includes(k)) get(k).plays++; });
     for (const v of Object.values(m.votes)) {
       if (v.play && v.playBy && ps.includes(v.playBy)) get(v.playBy).plays++;
       for (const p of ps) if (v.stars[p]) { get(p).rs += v.stars[p]; get(p).rn++; }
@@ -696,7 +696,7 @@ function viewMatch(id){
       h("div", { class: "card" }, board(m, true), h("p", { class: "muted small", style: "margin:0" }, "Marcador en sets ganados." + (m.notes ? " " + m.notes : ""))),
       h("div", { class: "card" },
         h("div", { class: "row" }, m.legacy.mvp ? h("span", { class: "pill mvp" }, "MVP · " + pname(m.legacy.mvp)) : h("span", { class: "pill" }, "Sin MVP")),
-        m.legacy.play ? h("blockquote", { class: "play" }, m.legacy.play, h("cite", null, "Jugada del partido" + (m.legacy.playBy ? " · " + pname(m.legacy.playBy) : "")))
+        m.legacy.play ? h("blockquote", { class: "play" }, m.legacy.play, h("cite", null, "Jugada del partido" + (m.legacy.playBy.length === 4 ? " · todos" : m.legacy.playBy.length ? " · " + m.legacy.playBy.map(pname).join(" y ") : "")))
           : h("p", { class: "muted", style: "margin:0" }, "Sin jugada del partido.")),
       h("div", { class: "row" }, del))];
   }
@@ -780,7 +780,7 @@ function evolution(k){
     sets += side === "a" ? r.sa - r.sb : r.sb - r.sa; bal.push(q(sets));
     if (m.sets.length) { games += side === "a" ? r.ga - r.gb : r.gb - r.ga; gm.push(q(games)); }
     if (mvpOf(m).ids.includes(k)) mvp++; mv.push(q(mvp));
-    plays += (m.legacy && m.legacy.play && m.legacy.playBy === k ? 1 : 0) + Object.values(m.votes).filter(v => v.play && v.playBy === k).length; pl.push(q(plays));
+    plays += (m.legacy && m.legacy.play && m.legacy.playBy.includes(k) ? 1 : 0) + Object.values(m.votes).filter(v => v.play && v.playBy === k).length; pl.push(q(plays));
     // La nota de los demás se muestra solo cuando tú ya calificaste ese partido.
     const got = Object.entries(m.votes).filter(([who, v]) => who !== k && v.stars[k]).map(([, v]) => v.stars[k]);
     if (got.length && !pendingFor(m)) others.push(q(got.reduce((a, b) => a + b, 0) / got.length));
@@ -817,9 +817,9 @@ function viewStats(){
   } else if (tab === "rank") {
     body = [h("p", { class: "muted small", style: "margin:0" }, "Ordenado por % de victorias. Toca un jugador para ver más."),
       order.map((x, i) => h("button", { class: "rank", type: "button", "aria-expanded": String(state.openRank === x.id), onclick: () => { state.openRank = state.openRank === x.id ? null : x.id; render(); } },
-        h("div", { class: "line" }, h("span", { class: "pos" }, i + 1), avatar(x.id), h("div", { class: "grow" }, h("b", null, label(x.id)), h("div", { class: "muted small" }, x.g + " G · " + x.e + " E · " + x.p + " P")), formDots(x.form), h("span", { class: "pct" }, x.pct + "%")),
+        h("div", { class: "line" }, h("span", { class: "pos" }, i + 1), avatar(x.id), h("div", { class: "grow" }, h("b", null, label(x.id)), h("div", { class: "muted small" }, x.g + " G · " + x.e + " E · " + x.p + " P"), h("div", { class: "muted small" }, "MVP " + x.mvp + " · Jugadas " + x.plays)), formDots(x.form), h("span", { class: "pct" }, x.pct + "%")),
         h("div", { class: "bar" }, h("i", { style: "width:" + x.pct + "%" })),
-        state.openRank === x.id ? h("div", { class: "muted small" }, "MVP " + x.mvp + " · Jugadas " + x.plays + " · Sets " + x.sw + "–" + x.sl + " · Nota " + fmtAvg(x.avg)) : null))];
+        state.openRank === x.id ? h("div", { class: "muted small" }, "Sets " + x.sw + "–" + x.sl + " · Nota " + fmtAvg(x.avg)) : null))];
   } else if (tab === "pairs") {
     body = pairs.length ? h("div", { class: "card" }, h("p", { class: "muted small", style: "margin:0" }, "% de partidos ganados por cada pareja."), pairs.map(q => hbar(pname(q.ids[0]) + " / " + pname(q.ids[1]), q.pct, q.pct + "% (" + q.g + "/" + q.pj + ")"))) : note("Todavía no hay parejas con partidos terminados.");
   } else {
@@ -870,7 +870,7 @@ function parseImport(text){
   const out = list.map((g, i) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(g.fecha) || !pair(g.a) || !pair(g.b) || !Array.isArray(g.sets) || g.sets.length !== 2) throw new Error("partido " + (i + 1));
     return { n: +g.n || i + 1, date: g.fecha, place: name(g.lugar), a: g.a.map(name), b: g.b.map(name), sa: Math.max(0, Math.min(9, +g.sets[0] || 0)), sb: Math.max(0, Math.min(9, +g.sets[1] || 0)),
-      winner: g.ganador === "a" || g.ganador === "b" ? g.ganador : null, mvp: name(g.mvp), play: String(g.jugada ?? "").trim().slice(0, 400), playBy: name(g.autor), notes: String(g.nota ?? "").trim().slice(0, 200) };
+      winner: g.ganador === "a" || g.ganador === "b" ? g.ganador : null, mvp: name(g.mvp), play: String(g.jugada ?? "").trim().slice(0, 400), playBy: (Array.isArray(g.autor) ? g.autor : [g.autor]).map(name).filter(Boolean), notes: String(g.nota ?? "").trim().slice(0, 200) };
   });
   return { name: name(j.nombre) || "importado", games: out, names: [...new Set(out.flatMap(g => [...g.a, ...g.b]))] };
 }
@@ -881,15 +881,17 @@ function runImport(){
   for (const g of d.games) {
     const importKey = d.name + ":" + g.n; if (have[importKey]) {
       // Ya estaba: si el archivo trae una corrección de marcador, ganador, fecha o nota, se aplica al partido de todos.
-      const id = have[importKey], m = state.matches[id], fix = { setScore: { a: g.sa, b: g.sb }, winner: g.winner, notes: g.notes, date: g.date };
-      const same = m.setScore && m.setScore.a === g.sa && m.setScore.b === g.sb && m.winner === g.winner && m.notes === g.notes && m.date === g.date;
+      const id = have[importKey], m = state.matches[id], names = [...g.a, ...g.b], now = [...m.teams.a, ...m.teams.b], at = n => now[names.indexOf(n)] || null;
+      const leg = { mvp: at(g.mvp), play: g.play, playBy: g.playBy.map(at).filter(Boolean) };
+      const fix = { setScore: { a: g.sa, b: g.sb }, winner: g.winner, notes: g.notes, date: g.date, legacy: leg };
+      const same = m.setScore && m.setScore.a === g.sa && m.setScore.b === g.sb && m.winner === g.winner && m.notes === g.notes && m.date === g.date && JSON.stringify(m.legacy) === JSON.stringify(leg);
       if (same || !m.legacy) skipped++; else { state.matches[id] = normMatch(Object.assign({}, m, fix)); api.updateMatch(id, fix); fixed++; }
       continue;
     }
     const all = [...g.a, ...g.b], ok = n => n && all.includes(n);
     const data = { owner: u, members: [u], guests: all.filter(n => n !== IMP.who), date: g.date, place: g.place,
       teams: { a: g.a.map(key), b: g.b.map(key) }, sets: [], setScore: { a: g.sa, b: g.sb }, winner: g.winner, status: "played", votes: {},
-      legacy: { mvp: ok(g.mvp) ? key(g.mvp) : null, play: g.play, playBy: ok(g.playBy) ? key(g.playBy) : null }, notes: g.notes, importKey, createdAt: base + g.n };
+      legacy: { mvp: ok(g.mvp) ? key(g.mvp) : null, play: g.play, playBy: g.playBy.filter(ok).map(key) }, notes: g.notes, importKey, createdAt: base + g.n };
     const id = api.createMatch(data); state.matches[id] = normMatch(data); added++;
   }
   IMP.data = null; toast([added ? added + " agregados" : "", fixed ? fixed + " corregidos" : "", skipped ? skipped + " sin cambios" : ""].filter(Boolean).join(", ") + "."); render();
@@ -941,7 +943,7 @@ function claim(old){
   for (const [id, m] of Object.entries(state.matches)) {
     const ps = players(m); if (ps.includes(u) || !ps.includes(old)) continue;
     const patch = { teams: { a: m.teams.a.map(sw), b: m.teams.b.map(sw) }, guests: m.guests.filter(g => "g:" + g !== old) };
-    if (m.legacy) patch.legacy = { mvp: sw(m.legacy.mvp), play: m.legacy.play, playBy: sw(m.legacy.playBy) };
+    if (m.legacy) patch.legacy = { mvp: sw(m.legacy.mvp), play: m.legacy.play, playBy: m.legacy.playBy.map(sw) };
     if (Object.keys(m.votes).length) { patch.votes = {}; for (const [who, v] of Object.entries(m.votes)) { const st = {}; for (const p in v.stars) st[sw(p)] = v.stars[p]; patch.votes[who] = { mvp: sw(v.mvp), stars: st, play: v.play, playBy: sw(v.playBy) }; } }
     state.matches[id] = normMatch(Object.assign({}, m, patch)); api.updateMatch(id, patch); n++;
   }
