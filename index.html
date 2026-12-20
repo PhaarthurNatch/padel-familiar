@@ -333,7 +333,7 @@ function h(tag, attrs, ...kids){
   return e;
 }
 const $ = id => document.getElementById(id);
-const APP_VERSION = "2.15";   // sube con cada publicación
+const APP_VERSION = "2.16";   // sube con cada publicación
 const VIEWS = ["inicio", "partidos", "nuevo", "estadisticas", "perfil", "ajustes"];
 function today(){ const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
 function fmtDate(s){
@@ -908,28 +908,18 @@ function viewHome(){
     !played.length && !open.length ? h("section", null, note("Todavía no hay partidos. Toca “+ Partido” para crear el primero e invita a tus amigos.")) : null
   ];
 }
-// Historial como calendario: eliges el mes, los días con partido van marcados y al tocar uno ves sus partidos.
+// Historial: eliges una fecha y abajo aparecen los partidos de ese día. Sin fecha, los últimos.
 function historyCal(rest){
-  const withM = [...new Set(rest.map(m => m.date.slice(0, 7)))].filter(k => /^\d{4}-\d{2}$/.test(k)).sort(), lastKey = withM[withM.length - 1] || today().slice(0, 7);
-  const key = /^\d{4}-\d{2}$/.test(state.calMonth || "") ? state.calMonth : lastKey, [y, mo] = key.split("-").map(Number);
-  const n = new Date(y, mo, 0).getDate(), lead = (new Date(y, mo - 1, 1).getDay() + 6) % 7, by = {}, inMonth = rest.filter(m => m.date.slice(0, 7) === key);
-  inMonth.forEach(m => { const d = +m.date.slice(8, 10); (by[d] = by[d] || []).push(m); });
-  const day = state.calDay && state.calDay.slice(0, 7) === key && by[+state.calDay.slice(8)] ? +state.calDay.slice(8) : null;
-  const go = k => { state.calMonth = k; state.calDay = null; render(); };
-  const shift = d => { const t = new Date(y, mo - 1 + d, 1); go(t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0")); };
-  const list = day ? by[day] : inMonth, nodate = rest.filter(m => !/^\d{4}-\d{2}/.test(m.date));
-  return [h("div", { class: "card" },
-      h("div", { class: "calhead" }, h("button", { type: "button", "aria-label": "Mes anterior", onclick: () => shift(-1) }, "‹"), h("b", null, monthName(key)), h("button", { type: "button", "aria-label": "Mes siguiente", onclick: () => shift(1) }, "›")),
-      h("div", { class: "cal" }, ["L", "M", "M", "J", "V", "S", "D"].map(d => h("div", { class: "dow", "aria-hidden": "true" }, d)), Array.from({ length: lead }, () => h("div", null)),
-        Array.from({ length: n }, (_, i) => { const d = i + 1, ms = by[d];
-          return ms ? h("button", { class: "cd", type: "button", "aria-pressed": String(day === d), "aria-label": d + " de " + monthName(key) + ", " + ms.length + (ms.length === 1 ? " partido" : " partidos"),
-              onclick: () => { state.calDay = day === d ? null : key + "-" + String(d).padStart(2, "0"); render(); } }, d, h("span", { class: "dots" }, ms.slice(0, 3).map(m => h("i", { class: myResult(m, me()) || "" }))))
-            : h("div", { class: "cd" }, d); })),
-      h("div", { class: "row" }, h("label", { class: "f grow", style: "margin:0" }, "Ir a un mes", h("input", { type: "month", value: key, onchange: e => { if (e.target.value) go(e.target.value); } })),
-        key !== lastKey ? h("button", { class: "btn", type: "button", style: "align-self:flex-end", onclick: () => go(lastKey) }, "Último con partidos") : null)),
-    h("h3", { class: "month" }, day ? fmtDate(key + "-" + String(day).padStart(2, "0")) : inMonth.length ? inMonth.length + (inMonth.length === 1 ? " partido en " : " partidos en ") + monthName(key) : "Sin partidos en " + monthName(key)),
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(state.calDay || "") ? state.calDay : "", pick = v => { state.calDay = v; render(); };
+  const list = day ? rest.filter(m => m.date === day) : rest.slice(0, 5);
+  const near = day && !list.length ? [...new Set(rest.filter(m => m.date.slice(0, 7) === day.slice(0, 7)).map(m => m.date))].sort() : [];
+  return [h("div", { class: "row", style: "align-items:flex-end" },
+      h("label", { class: "f grow", style: "margin:0" }, "Buscar por fecha", h("input", { type: "date", value: day, onchange: e => pick(e.target.value) })),
+      day ? h("button", { class: "btn", type: "button", onclick: () => pick("") }, "Quitar") : null),
+    h("h3", { class: "month" }, day ? fmtDate(day) + " · " + (list.length ? list.length + (list.length === 1 ? " partido" : " partidos") : "sin partidos") : "Últimos partidos"),
     list.map(matchLink),
-    nodate.length && !day ? [h("h3", { class: "month" }, "Sin fecha"), nodate.map(matchLink)] : null];
+    near.length ? h("div", null, h("div", { class: "optl" }, "Días con partido ese mes"), h("div", { class: "chips" }, near.map(d => h("button", { class: "chip nolead", type: "button", onclick: () => pick(d) }, shortDate(d))))) : null,
+    day && !list.length && !near.length ? h("p", { class: "muted small", style: "margin:0" }, "Tampoco hay partidos en ese mes.") : null];
 }
 function monthName(key){ const [y, mo] = key.split("-").map(Number); return y ? new Date(y, mo - 1, 1).toLocaleDateString("es-CL", { month: "long", year: "numeric" }) : "Sin fecha"; }
 function viewNew(){
