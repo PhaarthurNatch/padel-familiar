@@ -321,7 +321,7 @@ function h(tag, attrs, ...kids){
   return e;
 }
 const $ = id => document.getElementById(id);
-const APP_VERSION = "2.8";   // sube con cada publicación
+const APP_VERSION = "2.9";   // sube con cada publicación
 const VIEWS = ["inicio", "partidos", "nuevo", "estadisticas", "perfil", "ajustes"];
 function today(){ const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
 function fmtDate(s){
@@ -660,10 +660,10 @@ function selfVsOthers(){
 function feeling(m, u){ return m.feel[u] || (m.votes[u] && m.votes[u].stars[u]) || null; }
 const FEEL = ["Muy mal", "Mal", "Normal", "Bien", "Muy bien"];
 function feelPicker(val, onPick){
-  return h("div", { class: "feel", role: "group", "aria-label": "Cómo sentiste que jugaste" }, FEEL.map((t, i) =>
+  return h("div", { class: "feel", role: "group", "aria-label": "Mental: cómo te sentiste jugando" }, FEEL.map((t, i) =>
     h("button", { type: "button", "aria-pressed": String(val === i + 1), onclick: () => onPick(i + 1) }, h("b", null, i + 1), t)));
 }
-function setFeel(id, n){ patchMatch(id, { ["feel." + me()]: n }); toast("Guardado: jugaste " + FEEL[n - 1].toLowerCase() + "."); }
+function setFeel(id, n){ patchMatch(id, { ["feel." + me()]: n }); toast("Mental guardado: " + FEEL[n - 1].toLowerCase() + "."); }
 function myResult(m, k){ const side = m.teams.a.includes(k) ? "a" : m.teams.b.includes(k) ? "b" : null; if (!side) return null; const w = result(m).w; return w === null ? "e" : w === side ? "g" : "p"; }
 const RES = { g: ["G", "Ganado"], e: ["E", "Empate"], p: ["P", "Perdido"] };
 const fmtAvg = n => n == null ? "—" : n.toFixed(1).replace(".", ",");
@@ -810,7 +810,7 @@ function matchLink(m){
   const r = m.status === "played" ? myResult(m, me()) : null, f = m.status === "played" ? feeling(m, me()) : null;
   return h("a", { class: "cardlink", href: "#p-" + m.id }, h("article", { class: "card" },
     h("div", { class: "meta" }, r ? h("span", { class: "res " + r, title: RES[r][1], "aria-label": RES[r][1] }, RES[r][0]) : null, h("span", null, metaLine(m)), h("span", { class: "grow" }), statusPill(m)),
-    board(m, false), f ? h("div", { class: "meta" }, "Te sentiste: " + FEEL[f - 1].toLowerCase()) : null));
+    board(m, false), f ? h("div", { class: "meta" }, "Mental: " + FEEL[f - 1].toLowerCase()) : null));
 }
 function formDots(form){ return h("span", { class: "form", title: "Últimos partidos" }, form.slice(-5).map(f => h("b", { class: f }))); }
 function stars(val, onPick, name){
@@ -950,13 +950,13 @@ function voteCard(id, m){
     h("p", { class: "muted small", style: "margin:0" }, "Califica a los cuatro, incluido a ti. Los demás ven los resultados cuando también califiquen."),
     h("div", null, h("div", { class: "muted small", style: "margin-bottom:6px" }, "Nota del partido, de 1 a 5"),
       ps.filter(k => k !== u).map(k => h("div", { class: "raterow" }, h("span", { class: "who" }, avatar(k), label(k)), stars(d.stars[k] || 0, n => { d.stars[k] = n; render(); }, pname(k))))),
-    h("div", null, h("div", { class: "muted small", style: "margin-bottom:6px" }, "¿Y tú, cómo sentiste que jugaste?"), feelPicker(d.stars[u] || m.feel[u] || 0, n => { d.stars[u] = n; render(); })),
+    h("div", null, h("div", { class: "muted small", style: "margin-bottom:6px" }, "Tu mental: ¿cómo te sentiste jugando?"), feelPicker(d.stars[u] || m.feel[u] || 0, n => { d.stars[u] = n; render(); })),
     h("div", null, h("div", { class: "muted small", style: "margin-bottom:6px" }, "¿Quién fue el MVP?"), h("div", { class: "chips" }, ps.map(k => pick("mvp", k, true)))),
     h("label", { class: "f" }, "Jugada del partido (opcional)", h("textarea", { id: "v-play", maxlength: "300", placeholder: "Ej.: salida por la puerta y remate por tres", oninput: e => { d.play = e.target.value; } }, d.play)),
     h("div", null, h("div", { class: "muted small", style: "margin-bottom:6px" }, "¿Quién la hizo?"), h("div", { class: "chips" }, ps.map(k => pick("playBy", k, false)))),
     h("div", { class: "row" }, h("button", { class: "btn primary", type: "button", onclick: () => {
       if (!d.stars[u] && m.feel[u]) d.stars[u] = m.feel[u];
-      if (!d.stars[u]) return toast("Falta marcar cómo sentiste que jugaste.");
+      if (!d.stars[u]) return toast("Falta marcar tu mental.");
       if (ps.some(k => !d.stars[k])) return toast("Falta la nota de alguien: califica a los demás.");
       if (!d.mvp) return toast("Falta elegir al MVP.");
       const play = d.play.trim(), stars = {}; ps.forEach(k => { stars[k] = d.stars[k]; });
@@ -1017,7 +1017,7 @@ function viewMatch(id){
         patchMatch(id, { sets, status: "played" }); window.scrollTo(0, 0); confetti();
       } }, "Terminar partido"), del))];
   }
-  const feelCard = players(m).includes(u) ? h("div", { class: "card" }, h("h3", { style: "font-size:20px" }, "¿Cómo sentiste que jugaste?"),
+  const feelCard = players(m).includes(u) ? h("div", { class: "card" }, h("h3", { style: "font-size:20px" }, "Mental"),
     feelPicker(feeling(m, u), n => setFeel(id, n)), h("p", { class: "muted small", style: "margin:0" }, "Lo ves en Estadísticas, en tu evolución.")) : null;
   if (m.legacy) {
     return [h("section", null, head, partyCard(m), feelCard,
@@ -1118,8 +1118,8 @@ function evolution(k){
       h("p", { class: "muted small", style: "margin:0" }, metaLine(next) + " · " + RES[myResult(next, k)][1].toLowerCase() + " · " + (without.length === 1 ? "es el último que falta" : "faltan " + without.length + " partidos")),
       board(next, false), feelPicker(0, n => setFeel(next.id, n))) : null,
     !ms.length ? note("Los gráficos aparecen cuando haya partidos terminados.") : null,
-    mine ? (lineChart("Cómo te sentiste", feel, { min: 1, max: 5, ticks: [1, 3, 5], fmt: v => FEEL[v - 1], hint: "De 1 (muy mal) a 5 (muy bien). Solo ves el tuyo." })) : null,
-    byRes.length ? h("div", { class: "card" }, h("h3", { style: "font-size:20px" }, "Sensación según resultado"), byRes.map(([t, v]) => hbar(RES[t][1], v * 20, fmtAvg(v) + " de 5"))) : null,
+    mine ? (lineChart("Mental", feel, { min: 1, max: 5, ticks: [1, 3, 5], fmt: v => FEEL[v - 1], hint: "De 1 (muy mal) a 5 (muy bien). Solo ves el tuyo." })) : null,
+    byRes.length ? h("div", { class: "card" }, h("h3", { style: "font-size:20px" }, "Mental según resultado"), byRes.map(([t, v]) => hbar(RES[t][1], v * 20, fmtAvg(v) + " de 5"))) : null,
     lineChart("Victorias acumuladas", win, { min: 0, max: 100, ticks: [0, 50, 100], fmt: v => v + "%", hint: "Porcentaje de partidos ganados hasta cada fecha." }),
     monthChart(ms, k),
     lineChart("Balance de sets", bal, { fmt: v => (v > 0 ? "+" : "") + v, hint: "Sets ganados menos perdidos, acumulado." }),
@@ -1167,7 +1167,7 @@ function viewStats(){
 function viewProfile(){
   const u = me(), s = allStats()[u], so = selfVsOthers(), av = state.users[u] && state.users[u].avatar;
   const tiles = s ? [[s.pct + "%", "Victorias en " + s.pj + " partidos"], [s.g + "–" + s.e + "–" + s.p, "Ganados–empates–perdidos"], [s.mvp, "Veces MVP"], [s.plays, "Jugadas del partido"],
-    [fmtAvg(so.selfN ? so.self / so.selfN : null), "Cómo te sientes jugando"], [fmtAvg(so.othersN ? so.others / so.othersN : null), "Nota que te ponen los demás"]] : [];
+    [fmtAvg(so.selfN ? so.self / so.selfN : null), "Mental promedio"], [fmtAvg(so.othersN ? so.others / so.othersN : null), "Nota que te ponen los demás"]] : [];
   return [h("section", null,
     h("div", { class: "sec-head" }, h("h2", null, pname(u))),
     av ? h("div", { class: "card" }, bodyCanvas(u, av), av.palaModelo ? h("div", { class: "muted small", style: "text-align:center" }, "Pala: " + av.palaModelo) : null)
