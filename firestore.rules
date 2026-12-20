@@ -1,0 +1,12 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Cada grupo vive bajo un código largo e imposible de adivinar.
+    // Solo quien conoce el código (por el enlace de invitación) puede leer o escribir ahí.
+    // Nadie puede listar los grupos que existen.
+    match /grupos/{codigo}/{coleccion}/{doc} {
+      allow read, write: if codigo.size() >= 20
+                         && coleccion in ['players', 'matches'];
+    }
+  }
+}
