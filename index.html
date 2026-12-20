@@ -192,8 +192,8 @@ details.fold>div{display:flex;flex-direction:column;gap:12px;padding-top:8px}
 .nums button{border:0;background:var(--court-deep);border-radius:8px;min-height:44px;padding:0;font-family:var(--display);font-weight:800;font-size:22px}
 .nums button[aria-pressed=true]{background:var(--ball);color:var(--ball-ink)}
 /* Sensación */
-.feel{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
-.feel button{border:2px solid var(--line);background:var(--court-deep);border-radius:10px;min-height:58px;padding:4px 0;font-size:11.5px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.feel{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.feel button{border:2px solid var(--line);background:var(--court-deep);border-radius:10px;min-height:46px;padding:4px 0;font-size:11.5px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .feel button b{font-family:var(--display);font-size:22px;line-height:1.1}
 .feel button[aria-pressed=true]{background:var(--ball);border-color:var(--ball);color:var(--ball-ink)}
 /* Festejo, logros, resumen y rivalidad */
@@ -270,7 +270,7 @@ canvas.mini{width:54px;height:66px;flex:none;pointer-events:none}
 .stars{display:flex;gap:2px}
 .star{border:0;background:transparent;color:var(--line);font-size:28px;line-height:1;width:40px;height:44px;border-radius:8px;padding:0}
 .star.on{color:var(--ball)}
-.raterow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.raterow{display:grid;gap:6px;margin-bottom:10px}
 .raterow .who{flex:1 1 120px}
 .pill.warn{background:var(--loss);color:#3a0d05}
 a.cardlink{color:inherit;text-decoration:none;display:block}
@@ -321,7 +321,7 @@ function h(tag, attrs, ...kids){
   return e;
 }
 const $ = id => document.getElementById(id);
-const APP_VERSION = "2.11";   // sube con cada publicación
+const APP_VERSION = "2.12";   // sube con cada publicación
 const VIEWS = ["inicio", "partidos", "nuevo", "estadisticas", "perfil", "ajustes"];
 function today(){ const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
 function fmtDate(s){
@@ -352,21 +352,24 @@ const state = { user: null, authReady: false, matches: {}, users: {}, got: false
   friends: {}, confirmDel: null, h2h: ["", ""], joinTried: {}, joinFail: {}, voteDrafts: {}, editVote: {} };
 const me = () => state.user ? state.user.uid : null;
 
-function cleanFeel(f){ const o = {}; if (f && typeof f === "object") for (const k in f) { const n = Math.round(+f[k]); if (n >= 1 && n <= 5) o[k] = n; } return o; }
+// Escala 1 a 7. Lo que se guardó antes, de 1 a 5, se convierte al leerlo: 1→1, 2→3, 3→4, 4→6, 5→7.
+const TO7 = [0, 1, 3, 4, 6, 7];
+function cleanFeel(f, max){ const o = {}; if (f && typeof f === "object") for (const k in f) { const n = Math.round(+f[k]); if (n >= 1 && n <= max) o[k] = max === 5 ? TO7[n] : n; } return o; }
 function normMatch(d){
   const side = x => { const a = (Array.isArray(x) ? x : []).slice(0, 2).map(v => typeof v === "string" && v ? v : null); while (a.length < 2) a.push(null); return a; };
   const votes = {};
   if (d && d.votes && typeof d.votes === "object") for (const k in d.votes) {
     const v = d.votes[k] || {}, stars = {};
-    if (v.stars && typeof v.stars === "object") for (const p in v.stars) { const n = Math.round(+v.stars[p]); if (n >= 1 && n <= 5) stars[p] = n; }
-    votes[k] = { mvp: typeof v.mvp === "string" ? v.mvp : null, stars, play: String(v.play ?? ""), playBy: typeof v.playBy === "string" ? v.playBy : null };
+    const old = v.sc !== 7;
+    if (v.stars && typeof v.stars === "object") for (const p in v.stars) { const n = Math.round(+v.stars[p]); if (n >= 1 && n <= (old ? 5 : 7)) stars[p] = old ? TO7[n] : n; }
+    votes[k] = { sc: 7, mvp: typeof v.mvp === "string" ? v.mvp : null, stars, play: String(v.play ?? ""), playBy: typeof v.playBy === "string" ? v.playBy : null };
   }
   return { owner: String(d?.owner ?? ""), members: (Array.isArray(d?.members) ? d.members : []).filter(x => typeof x === "string"),
     guests: (Array.isArray(d?.guests) ? d.guests : []).filter(x => typeof x === "string").slice(0, 12),
     date: typeof d?.date === "string" ? d.date : "", place: String(d?.place ?? ""),
     teams: { a: side(d?.teams?.a), b: side(d?.teams?.b) },
     sets: (Array.isArray(d?.sets) ? d.sets : []).slice(0, 5).map(s => ({ a: Math.max(0, Math.min(99, +s?.a || 0)), b: Math.max(0, Math.min(99, +s?.b || 0)) })),
-    status: d?.status === "played" ? "played" : "open", votes, feel: cleanFeel(d?.feel), createdAt: +d?.createdAt || 0,
+    status: d?.status === "played" ? "played" : "open", votes, n7: true, feel: d?.n7 ? cleanFeel(d.feel, 7) : Object.assign(cleanFeel(d?.feel, 5), cleanFeel(d?.mental, 7)), createdAt: +d?.createdAt || 0,
     // Partidos antiguos: solo se sabe cuántos sets ganó cada pareja, y el MVP y la jugada ya venían decididos.
     setScore: d?.setScore && typeof d.setScore === "object" ? { a: Math.max(0, Math.min(9, +d.setScore.a || 0)), b: Math.max(0, Math.min(9, +d.setScore.b || 0)) } : null,
     winner: d?.winner === "a" || d?.winner === "b" ? d.winner : null,
@@ -424,7 +427,7 @@ const demoApi = {
   avs: {}, sts: {}, async getUser(uid){ return this.people[uid] ? { name: this.people[uid], avatar: this.avs[uid] || null, stats: this.sts[uid] || null } : null; },
   async saveUser(uid, d){ if (d.name) this.people[uid] = d.name; if ("avatar" in d) this.avs[uid] = d.avatar; if (d.stats) this.sts[uid] = d.stats; },
   createMatch(data){ const id = "demo" + String(++this.n).padStart(4, "0"); this.store[id] = JSON.parse(JSON.stringify(data)); this.emit(); return id; },
-  updateMatch(id, patch){ const m = this.store[id]; if (!m) return; for (const k in patch) { const v = JSON.parse(JSON.stringify(patch[k])); if (k.startsWith("votes.")) (m.votes = m.votes || {})[k.slice(6)] = v; else if (k.startsWith("feel.")) (m.feel = m.feel || {})[k.slice(5)] = v; else m[k] = v; } this.emit(); },
+  updateMatch(id, patch){ const m = this.store[id]; if (!m) return; for (const k in patch) { const v = JSON.parse(JSON.stringify(patch[k])); if (k.startsWith("votes.")) (m.votes = m.votes || {})[k.slice(6)] = v; else if (k.startsWith("mental.")) (m.mental = m.mental || {})[k.slice(7)] = v; else m[k] = v; } this.emit(); },
   async joinMatch(id, uid){ const m = this.store[id]; if (!m) throw { code: "not-found" }; if (!m.members.includes(uid)) m.members.push(uid); this.emit(); },
   deleteMatch(id){ delete this.store[id]; this.emit(); },
   fr: {}, fcb: null,
@@ -466,7 +469,7 @@ const asked = {};
 function cleanStats(x){
   if (!x || typeof x !== "object") return null; const o = {}, n = v => Math.max(0, Math.min(99999, Math.round(Number(v) || 0)));
   for (const k of ["pj", "g", "e", "p", "pct", "mvp", "plays", "sw", "sl", "gw", "gl", "run"]) o[k] = n(x[k]);
-  o.avg = typeof x.avg === "number" && x.avg >= 1 && x.avg <= 5 ? x.avg : null;
+  o.avg = typeof x.avg === "number" && x.avg >= 1 && x.avg <= 7 ? x.avg : null;
   o.form = Array.isArray(x.form) ? x.form.filter(f => f === "w" || f === "l" || f === "d").slice(-5) : [];
   o.ach = Array.isArray(x.ach) ? x.ach.map(n).filter(i => i < 40).slice(0, 40) : [];
   return o;
@@ -495,7 +498,7 @@ function loadNames(){
 function patchMatch(id, patch){
   const m = state.matches[id]; if (!m) return;
   const next = Object.assign({}, m);
-  for (const k in patch) { if (k.startsWith("votes.")) next.votes = Object.assign({}, m.votes, { [k.slice(6)]: patch[k] }); else if (k.startsWith("feel.")) next.feel = Object.assign({}, m.feel, { [k.slice(5)]: patch[k] }); else next[k] = patch[k]; }
+  for (const k in patch) { if (k.startsWith("votes.")) next.votes = Object.assign({}, m.votes, { [k.slice(6)]: patch[k] }); else if (k.startsWith("mental.")) next.feel = Object.assign({}, m.feel, { [k.slice(7)]: patch[k] }); else next[k] = patch[k]; }
   state.matches[id] = normMatch(next); api.updateMatch(id, patch); render();
 }
 
@@ -658,12 +661,14 @@ function selfVsOthers(){
 }
 // Cómo sintió cada uno que jugó (1 a 5). Si solo se puso nota al calificar, esa vale.
 function feeling(m, u){ return m.feel[u] || (m.votes[u] && m.votes[u].stars[u]) || null; }
-const FEEL = ["Muy mal", "Mal", "Normal", "Bien", "Muy bien"];
-function feelPicker(val, onPick){
-  return h("div", { class: "feel", role: "group", "aria-label": "Mental: cómo te sentiste jugando" }, FEEL.map((t, i) =>
-    h("button", { type: "button", "aria-pressed": String(val === i + 1), onclick: () => onPick(i + 1) }, h("b", null, i + 1), t)));
+const FEEL = ["Muy mal", "Mal", "Flojo", "Normal", "Bien", "Muy bien", "Excelente"];
+function scale7(val, onPick, name, words){
+  return h("div", null, h("div", { class: "feel", role: "group", "aria-label": name }, FEEL.map((t, i) =>
+      h("button", { type: "button", "aria-label": (i + 1) + " de 7" + (words ? ", " + t.toLowerCase() : ""), "aria-pressed": String(val === i + 1), onclick: () => onPick(i + 1) }, h("b", null, i + 1)))),
+    words ? h("div", { class: "muted small", style: "margin-top:4px" }, val ? val + " · " + FEEL[val - 1] : "1 es muy mal y 7 es excelente") : null);
 }
-function setFeel(id, n){ patchMatch(id, { ["feel." + me()]: n }); toast("Mental guardado: " + FEEL[n - 1].toLowerCase() + "."); }
+function feelPicker(val, onPick){ return scale7(val, onPick, "Mental: cómo te sentiste jugando", true); }
+function setFeel(id, n){ patchMatch(id, { ["mental." + me()]: n }); toast("Mental guardado: " + FEEL[n - 1].toLowerCase() + "."); }
 function myResult(m, k){ const side = m.teams.a.includes(k) ? "a" : m.teams.b.includes(k) ? "b" : null; if (!side) return null; const w = result(m).w; return w === null ? "e" : w === side ? "g" : "p"; }
 const RES = { g: ["G", "Ganado"], e: ["E", "Empate"], p: ["P", "Perdido"] };
 const fmtAvg = n => n == null ? "—" : n.toFixed(1).replace(".", ",");
@@ -823,10 +828,7 @@ function matchLink(m){
     board(m, false), f ? h("div", { class: "meta" }, "Mental: " + FEEL[f - 1].toLowerCase()) : null));
 }
 function formDots(form){ return h("span", { class: "form", title: "Últimos partidos" }, form.slice(-5).map(f => h("b", { class: f }))); }
-function stars(val, onPick, name){
-  return h("div", { class: "stars", role: "group", "aria-label": "Nota para " + name }, [1, 2, 3, 4, 5].map(n =>
-    h("button", { class: "star" + (n <= val ? " on" : ""), type: "button", "aria-label": n + " de 5", "aria-pressed": String(n === val), onclick: () => onPick(n) }, "★")));
-}
+function stars(val, onPick, name){ return scale7(val, onPick, "Nota para " + name, false); }
 function note(text){ return h("div", { class: "card" }, h("p", { style: "margin:0" }, text)); }
 
 /* ---------- vistas ---------- */
@@ -958,7 +960,7 @@ function voteCard(id, m){
   return h("div", { class: "card" },
     h("h3", { style: "font-size:24px" }, "Tu calificación"),
     h("p", { class: "muted small", style: "margin:0" }, "Califica a los cuatro, incluido a ti. Los demás ven los resultados cuando también califiquen."),
-    h("div", null, h("div", { class: "muted small", style: "margin-bottom:6px" }, "Nota del partido, de 1 a 5"),
+    h("div", null, h("div", { class: "muted small", style: "margin-bottom:6px" }, "Nota del partido, de 1 a 7"),
       ps.filter(k => k !== u).map(k => h("div", { class: "raterow" }, h("span", { class: "who" }, avatar(k), label(k)), stars(d.stars[k] || 0, n => { d.stars[k] = n; render(); }, pname(k))))),
     h("div", null, h("div", { class: "muted small", style: "margin-bottom:6px" }, "Tu mental: ¿cómo te sentiste jugando?"), feelPicker(d.stars[u] || m.feel[u] || 0, n => { d.stars[u] = n; render(); })),
     h("div", null, h("div", { class: "muted small", style: "margin-bottom:6px" }, "¿Quién fue el MVP?"), h("div", { class: "chips" }, ps.map(k => pick("mvp", k, true)))),
@@ -971,7 +973,7 @@ function voteCard(id, m){
       if (!d.mvp) return toast("Falta elegir al MVP.");
       const play = d.play.trim(), stars = {}; ps.forEach(k => { stars[k] = d.stars[k]; });
       delete state.voteDrafts[id]; state.editVote[id] = false;
-      patchMatch(id, { ["votes." + u]: { mvp: d.mvp, stars, play, playBy: play ? d.playBy : null, at: Date.now() }, ["feel." + u]: stars[u] }); toast("Calificación guardada.");
+      patchMatch(id, { ["votes." + u]: { mvp: d.mvp, stars, play, playBy: play ? d.playBy : null, at: Date.now(), sc: 7 }, ["mental." + u]: stars[u] }); toast("Calificación guardada.");
     } }, "Guardar calificación")));
 }
 const avOf = k => (state.users[k] && state.users[k].avatar) || null;
@@ -1030,7 +1032,7 @@ function viewMatch(id){
   const feelCard = players(m).includes(u) ? h("div", { class: "card" }, h("h3", { style: "font-size:20px" }, "Mental"),
     feelPicker(feeling(m, u), n => setFeel(id, n)), h("p", { class: "muted small", style: "margin:0" }, "Lo ves en Estadísticas, en tu evolución.")) : null;
   if (m.legacy) {
-    return [h("section", null, head, partyCard(m), feelCard,
+    return [h("section", null, head, partyCard(m),
       h("div", { class: "card" },
         m.legacy.play ? h("blockquote", { class: "play" }, m.legacy.play, h("cite", null, "Jugada del partido" + (m.legacy.playBy.length === 4 ? " · todos" : m.legacy.playBy.length ? " · " + m.legacy.playBy.map(pname).join(" y ") : "")))
           : h("p", { class: "muted", style: "margin:0" }, "Sin jugada del partido.")),
@@ -1124,19 +1126,16 @@ function evolution(k){
   const without = mine ? ms.filter(m => !feeling(m, k)).reverse() : [], next = without[0];
   const byRes = ["g", "e", "p"].map(t => { const v = mine ? ms.filter(m => myResult(m, k) === t).map(m => feeling(m, k)).filter(Boolean) : []; return [t, v.length ? v.reduce((a, b) => a + b, 0) / v.length : null, v.length]; }).filter(x => x[2]);
   return [
-    next ? h("div", { class: "card install" }, h("h3", { style: "font-size:20px" }, "¿Cómo jugaste?"),
-      h("p", { class: "muted small", style: "margin:0" }, metaLine(next) + " · " + RES[myResult(next, k)][1].toLowerCase() + " · " + (without.length === 1 ? "es el último que falta" : "faltan " + without.length + " partidos")),
-      board(next, false), feelPicker(0, n => setFeel(next.id, n))) : null,
     !ms.length ? note("Los gráficos aparecen cuando haya partidos terminados.") : null,
-    mine ? (lineChart("Mental", feel, { min: 1, max: 5, ticks: [1, 3, 5], fmt: v => FEEL[v - 1], hint: "De 1 (muy mal) a 5 (muy bien). Solo ves el tuyo." })) : null,
-    byRes.length ? h("div", { class: "card" }, h("h3", { style: "font-size:20px" }, "Mental según resultado"), byRes.map(([t, v]) => hbar(RES[t][1], v * 20, fmtAvg(v) + " de 5"))) : null,
+    mine ? (lineChart("Mental", feel, { min: 1, max: 7, ticks: [1, 4, 7], fmt: v => v + " · " + FEEL[Math.round(v) - 1], hint: "De 1 (muy mal) a 7 (excelente). Solo ves el tuyo." })) : null,
+    byRes.length ? h("div", { class: "card" }, h("h3", { style: "font-size:20px" }, "Mental según resultado"), byRes.map(([t, v]) => hbar(RES[t][1], v / 7 * 100, fmtAvg(v) + " de 7"))) : null,
     lineChart("Victorias acumuladas", win, { min: 0, max: 100, ticks: [0, 50, 100], fmt: v => v + "%", hint: "Porcentaje de partidos ganados hasta cada fecha." }),
     monthChart(ms, k),
     lineChart("Balance de sets", bal, { fmt: v => (v > 0 ? "+" : "") + v, hint: "Sets ganados menos perdidos, acumulado." }),
     gm.length ? lineChart("Balance de games", gm, { fmt: v => (v > 0 ? "+" : "") + v, hint: "Solo partidos anotados en la app." }) : null,
     mvp ? lineChart("Veces MVP", mv, { min: 0 }) : null,
     plays ? lineChart("Jugadas del partido", pl, { min: 0 }) : null,
-    others.length ? lineChart("Nota que te ponen los demás".replace("te", mine ? "te" : "le"), others, { min: 1, max: 5, ticks: [1, 3, 5], fmt: fmtAvg }) : null
+    others.length ? lineChart("Nota que te ponen los demás".replace("te", mine ? "te" : "le"), others, { min: 1, max: 7, ticks: [1, 4, 7], fmt: fmtAvg }) : null
   ];
 }
 const STAT_TABS = [["evo", "Evolución"], ["rank", "Ranking"], ["pairs", "Parejas"], ["h2h", "Cara a cara"]];
@@ -1357,7 +1356,7 @@ function claim(old){
     const ps = players(m); if (ps.includes(u) || !ps.includes(old)) continue;
     const patch = { teams: { a: m.teams.a.map(sw), b: m.teams.b.map(sw) }, guests: m.guests.filter(g => "g:" + g !== old) };
     if (m.legacy) patch.legacy = { mvp: sw(m.legacy.mvp), play: m.legacy.play, playBy: m.legacy.playBy.map(sw) };
-    if (Object.keys(m.votes).length) { patch.votes = {}; for (const [who, v] of Object.entries(m.votes)) { const st = {}; for (const p in v.stars) st[sw(p)] = v.stars[p]; patch.votes[who] = { mvp: sw(v.mvp), stars: st, play: v.play, playBy: sw(v.playBy) }; } }
+    if (Object.keys(m.votes).length) { patch.votes = {}; for (const [who, v] of Object.entries(m.votes)) { const st = {}; for (const p in v.stars) st[sw(p)] = v.stars[p]; patch.votes[who] = { mvp: sw(v.mvp), stars: st, play: v.play, playBy: sw(v.playBy), sc: 7 }; } }
     state.matches[id] = normMatch(Object.assign({}, m, patch)); api.updateMatch(id, patch); n++;
   }
   state.claim = null; toast("Listo: " + n + (n === 1 ? " partido ahora cuenta" : " partidos ahora cuentan") + " para ti."); render();
