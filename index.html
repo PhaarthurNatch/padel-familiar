@@ -181,6 +181,8 @@ body.has-fab #toast{bottom:152px}
   th,td{padding:10px 7px}
 }
 /* Inicio */
+.srow{display:flex;align-items:baseline;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14.5px}
+.srow b{white-space:nowrap;font-variant-numeric:tabular-nums}.srow .spct{width:42px;text-align:right;font-size:13px;flex:none}
 .calhead{display:flex;align-items:center;gap:8px}
 .calhead b{flex:1;text-align:center;font-family:var(--display);font-size:22px;text-transform:uppercase;letter-spacing:.02em}
 .calhead button{width:44px;height:44px;border-radius:10px;border:2px solid var(--line);background:var(--court-deep);color:inherit;font-size:22px;line-height:1}
@@ -336,7 +338,7 @@ function h(tag, attrs, ...kids){
   return e;
 }
 const $ = id => document.getElementById(id);
-const APP_VERSION = "2.19";   // sube con cada publicación
+const APP_VERSION = "2.20";   // sube con cada publicación
 const VIEWS = ["inicio", "partidos", "nuevo", "estadisticas", "perfil", "ajustes"];
 function today(){ const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
 function fmtDate(s){
@@ -385,7 +387,7 @@ function normMatch(d){
     date: typeof d?.date === "string" ? d.date : "", place: String(d?.place ?? ""),
     teams: { a: side(d?.teams?.a), b: side(d?.teams?.b) },
     sets: (Array.isArray(d?.sets) ? d.sets : []).slice(0, 5).map(s => ({ a: Math.max(0, Math.min(99, +s?.a || 0)), b: Math.max(0, Math.min(99, +s?.b || 0)) })),
-    status: d?.status === "played" ? "played" : "open", votes, time: /^\d{2}:\d{2}$/.test(d?.time || "") ? d.time : "", booked: !!d?.booked, cost: Number.isFinite(+d?.cost) && +d.cost > 0 ? Math.min(Math.round(+d.cost), 99999999) : 0, payer: typeof d?.payer === "string" ? d.payer : null, paidBy: Array.isArray(d?.paidBy) ? d.paidBy.filter(k => typeof k === "string") : [], present: cleanFlags(d?.present), done: cleanFlags(d?.done), started: !!d?.started, fixing: !!d?.fixing, n7: true, feel: d?.n7 ? cleanFeel(d.feel, 7) : Object.assign(cleanFeel(d?.feel, 5), cleanFeel(d?.mental, 7)), createdAt: +d?.createdAt || 0,
+    status: d?.status === "played" ? "played" : "open", votes, time: /^\d{2}:\d{2}$/.test(d?.time || "") ? d.time : "", pos: !!d?.pos, booked: !!d?.booked, cost: Number.isFinite(+d?.cost) && +d.cost > 0 ? Math.min(Math.round(+d.cost), 99999999) : 0, payer: typeof d?.payer === "string" ? d.payer : null, paidBy: Array.isArray(d?.paidBy) ? d.paidBy.filter(k => typeof k === "string") : [], present: cleanFlags(d?.present), done: cleanFlags(d?.done), started: !!d?.started, fixing: !!d?.fixing, n7: true, feel: d?.n7 ? cleanFeel(d.feel, 7) : Object.assign(cleanFeel(d?.feel, 5), cleanFeel(d?.mental, 7)), createdAt: +d?.createdAt || 0,
     // Partidos antiguos: solo se sabe cuántos sets ganó cada pareja, y el MVP y la jugada ya venían decididos.
     setScore: d?.setScore && typeof d.setScore === "object" ? { a: Math.max(0, Math.min(9, +d.setScore.a || 0)), b: Math.max(0, Math.min(9, +d.setScore.b || 0)) } : null,
     winner: d?.winner === "a" || d?.winner === "b" ? d.winner : null,
@@ -931,7 +933,7 @@ function viewNew(){
   const places = [...new Set(Object.values(state.matches).map(m => m.place).filter(Boolean))], fr = friendLists().friends.map(x => x.uid);
   const u0 = me(), last = sortedMatches(true).find(m => players(m).length === 4 && players(m).includes(u0));
   const again = teams => { const ks = [...teams.a, ...teams.b];
-    const data = { owner: u0, members: [...new Set([u0, ...ks.filter(k => !k.startsWith("g:"))])], guests: ks.filter(k => k.startsWith("g:")).map(k => k.slice(2)), date: today(), place: last.place || "", teams, sets: [], status: "open", votes: {}, createdAt: Date.now() };
+    const data = { owner: u0, members: [...new Set([u0, ...ks.filter(k => !k.startsWith("g:"))])], guests: ks.filter(k => k.startsWith("g:")).map(k => k.slice(2)), pos: true, date: today(), place: last.place || "", teams, sets: [], status: "open", votes: {}, createdAt: Date.now() };
     const id = api.createMatch(data); state.matches[id] = normMatch(data); location.hash = "#p-" + id; };
   const pairUp = t => h("div", { class: "same" }, h("span", null, t.a.map(pname).join(" / ")), h("span", { class: "vs" }, "vs"), h("span", null, t.b.map(pname).join(" / ")));
   const mix = last && { a: [last.teams.a[0], last.teams.b[0]], b: [last.teams.a[1], last.teams.b[1]] };
@@ -945,7 +947,7 @@ function viewNew(){
         e.preventDefault(); const date = $("n-date").value, u = me();
         if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return toast("Elige la fecha del partido.");
         const inv = (state.newInv || []).filter(k => fr.includes(k)).slice(0, 3);
-        const data = { owner: u, members: [u, ...inv], guests: [], date, time: /^\d{2}:\d{2}$/.test($("n-time").value) ? $("n-time").value : "", place: $("n-place").value.trim(), teams: { a: [u, inv[0] || null], b: [inv[1] || null, inv[2] || null] }, sets: [], status: "open", votes: {}, createdAt: Date.now() };
+        const data = { owner: u, members: [u, ...inv], guests: [], pos: true, date, time: /^\d{2}:\d{2}$/.test($("n-time").value) ? $("n-time").value : "", place: $("n-place").value.trim(), teams: { a: [u, inv[0] || null], b: [inv[1] || null, inv[2] || null] }, sets: [], status: "open", votes: {}, createdAt: Date.now() };
         state.newInv = [];
         const id = api.createMatch(data); state.matches[id] = normMatch(data); location.hash = "#p-" + id;
       } },
@@ -1314,6 +1316,43 @@ function viewStats(){
   }
   return [h("section", null, h("div", { class: "sec-head" }, h("h2", null, "Estadísticas")), seg, body)];
 }
+// Ficha de jugador, ordenada como los perfiles de los circuitos profesionales: resumen por temporada, partidos, sets, juegos y actividad.
+function playerSheet(k, year){
+  const o = { pj: 0, g: 0, p: 0, e: 0, sw: 0, sl: 0, gw: 0, gl: 0, tbw: 0, tbl: 0, w2: 0, l2: 0, w3: 0, l3: 0, come: 0, blown: 0, r6: 0, r0: 0, dj: 0, dg: 0, rj: 0, rg: 0, best: 0, bestL: 0, months: {}, years: new Set() };
+  let run = 0, runL = 0;
+  for (const m of sortedMatches(false, "played")) {
+    const side = m.teams.a.includes(k) ? "a" : m.teams.b.includes(k) ? "b" : null; if (!side) continue;
+    const y = m.date.slice(0, 4); if (/^\d{4}$/.test(y)) o.years.add(y); if (year && y !== year) continue;
+    const r = result(m), mine = side === "a", won = r.w === side, lost = r.w && r.w !== side, sets = m.sets.map(x => mine ? [x.a, x.b] : [x.b, x.a]).filter(x => x[0] + x[1] > 0);
+    o.pj++; if (won) o.g++; else if (lost) o.p++; else o.e++;
+    o.sw += mine ? r.sa : r.sb; o.sl += mine ? r.sb : r.sa; o.gw += mine ? r.ga : r.gb; o.gl += mine ? r.gb : r.ga;
+    for (const [a, b] of sets) { if (a === 7 && b === 6) o.tbw++; if (a === 6 && b === 7) o.tbl++; if (a === 6 && b === 0) o.r6++; if (a === 0 && b === 6) o.r0++; }
+    if (sets.length >= 3) { if (won) o.w3++; else if (lost) o.l3++; } else if (sets.length === 2) { if (won) o.w2++; else if (lost) o.l2++; }
+    if (sets.length > 1 && sets[0][0] < sets[0][1] && won) o.come++; if (sets.length > 1 && sets[0][0] > sets[0][1] && lost) o.blown++;
+    if (m.pos) { const drive = (side === "a") === (m.teams[side].indexOf(k) === 1); if (drive) { o.dj++; if (won) o.dg++; } else { o.rj++; if (won) o.rg++; } }
+    run = won ? run + 1 : 0; runL = lost ? runL + 1 : 0; o.best = Math.max(o.best, run); o.bestL = Math.max(o.bestL, runL);
+    const mk = m.date.slice(0, 7); if (/^\d{4}-\d{2}$/.test(mk)) { const q = o.months[mk] = o.months[mk] || { pj: 0, g: 0 }; q.pj++; if (won) q.g++; }
+  }
+  return o;
+}
+function sheetCard(k){
+  const all = playerSheet(k, null), years = [...all.years].sort().reverse(), year = years.includes(state.sheetYear) ? state.sheetYear : null, o = year ? playerSheet(k, year) : all;
+  const pct = (a, b) => a + b ? Math.round(a / (a + b) * 100) + "%" : "—", row = (l, v, x) => h("div", { class: "srow" }, h("span", { class: "grow" }, l), h("b", null, v), h("span", { class: "muted spct" }, x || ""));
+  const head = t => h("div", { class: "optl", style: "margin-top:12px" }, t);
+  const months = Object.keys(o.months).sort().slice(-6);
+  return h("div", { class: "card" }, h("h3", { style: "font-size:20px" }, "Ficha de jugador"),
+    years.length ? h("div", { class: "hs" }, [null, ...years].map(y => h("button", { class: "chip nolead opt", type: "button", "aria-pressed": String(year === y), onclick: () => { state.sheetYear = y; render(); } }, y || "Carrera"))) : null,
+    !o.pj ? h("p", { class: "muted small", style: "margin:0" }, "Sin partidos terminados en esta temporada.") : h("div", null,
+      head("Partidos"), row("Jugados", o.pj), row("Ganados – perdidos", o.g + " – " + o.p + (o.e ? " (" + o.e + " emp.)" : ""), pct(o.g, o.p)),
+      row("Ganados en dos sets", o.w2), row("A tres sets, ganados – perdidos", o.w3 + " – " + o.l3, pct(o.w3, o.l3)),
+      row("Remontadas (perdiendo el primer set)", o.come), row("Se escaparon (ganando el primer set)", o.blown),
+      row("Mejor racha de victorias", o.best), row("Peor racha de derrotas", o.bestL),
+      head("Sets"), row("Ganados – perdidos", o.sw + " – " + o.sl, pct(o.sw, o.sl)), row("Tie-breaks (7-6), ganados – perdidos", o.tbw + " – " + o.tbl, pct(o.tbw, o.tbl)), row("Sets 6-0, a favor – en contra", o.r6 + " – " + o.r0),
+      head("Juegos"), row("Ganados – perdidos", o.gw + " – " + o.gl, pct(o.gw, o.gl)), row("Diferencia de juegos", (o.gw - o.gl > 0 ? "+" : "") + (o.gw - o.gl)), row("Juegos ganados por partido", (o.gw / o.pj).toFixed(1).replace(".", ",")),
+      head("Posición"), o.dj + o.rj ? [row("De drive, ganados de jugados", o.dg + " de " + o.dj, pct(o.dg, o.dj - o.dg)), row("De revés, ganados de jugados", o.rg + " de " + o.rj, pct(o.rg, o.rj - o.rg))]
+        : h("div", { class: "muted small", style: "padding:6px 0" }, "Se empieza a contar con los partidos reservados desde ahora, según la casilla que ocupes en la cancha."),
+      months.length ? [head("Actividad por mes"), months.reverse().map(mk => row(monthName(mk), o.months[mk].g + " de " + o.months[mk].pj + " ganados", pct(o.months[mk].g, o.months[mk].pj - o.months[mk].g)))] : null));
+}
 function viewProfile(){
   const u = me(), s = allStats()[u], so = selfVsOthers(), av = state.users[u] && state.users[u].avatar;
   const tiles = s ? [[s.pct + "%", "Victorias en " + s.pj + " partidos"], [s.g + "–" + s.e + "–" + s.p, "Ganados–empates–perdidos"], [s.mvp, "Veces MVP"], [s.plays, "Jugadas del partido"],
@@ -1324,6 +1363,7 @@ function viewProfile(){
       : h("div", { class: "card" }, h("p", { style: "margin:0" }, "Todavía no tienes personaje."), h("div", null, h("a", { class: "btn primary", href: "#ajustes", style: "display:inline-flex;align-items:center;text-decoration:none", onclick: () => { state.avOpen = true; state.avDraft = Object.assign({ semilla: u }, AV_SPORT); loadDibu(); } }, "Crear avatar"))),
     s ? h("div", { class: "grid2" }, tiles.map(([n, l]) => h("div", { class: "stat", style: "background:var(--panel)" }, h("div", { class: "n" }, n), h("div", { class: "l" }, l))))
       : note("Tus números aparecen cuando termines tu primer partido.")),
+    s ? sheetCard(u) : null,
     s ? achievementsCard(u) : null];
 }
 // Ajustes: se abren tocando tu nombre, arriba a la derecha.
