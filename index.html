@@ -321,7 +321,7 @@ function h(tag, attrs, ...kids){
   return e;
 }
 const $ = id => document.getElementById(id);
-const APP_VERSION = "2.12";   // sube con cada publicación
+const APP_VERSION = "2.13";   // sube con cada publicación
 const VIEWS = ["inicio", "partidos", "nuevo", "estadisticas", "perfil", "ajustes"];
 function today(){ const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
 function fmtDate(s){
@@ -683,7 +683,7 @@ function avatar(k){
 /* ---------- avatar dibujado: usa el generador de personajes (carpeta avatar/), que se carga solo cuando hace falta ---------- */
 let DIBU = null, dibuAsked = false;
 function loadDibu(){ if (dibuAsked) return; dibuAsked = true; import("./avatar/dibu.js?v=" + APP_VERSION).then(m => { DIBU = m; render(true); }).catch(() => { dibuAsked = false; }); }
-const AV_FIELDS = ["morfologia", "talla", "genero", "piel", "cara", "pelo", "colorPelo", "ojos", "nariz", "cejas", "barba", "bigote", "gafas", "sombrero", "prenda", "ropa", "patron", "ropa2", "piernas", "pantalon", "calzado", "zapato", "pala", "palaForma"];
+const AV_FIELDS = ["morfologia", "talla", "genero", "piel", "cara", "pelo", "colorPelo", "ojos", "nariz", "cejas", "barba", "bigote", "gafas", "sombrero", "prenda", "ropa", "patron", "ropa2", "piernas", "pantalon", "calzado", "zapato", "pala", "palaForma", "palaDiseno", "pala2", "palaMarco", "palaGrip"];
 function cleanAvatar(a){
   if (!a || typeof a !== "object") return null; const o = {};
   for (const k of [...AV_FIELDS, "semilla"]) { const v = a[k]; if (v === null) o[k] = null; else if (typeof v === "string" && /^[#\w-]{1,24}$/.test(v)) o[k] = v; }
@@ -698,15 +698,36 @@ function avatarImg(k, a){
   catch (e) { return null; }
 }
 // Personaje de cuerpo entero, animado y con su paleta de pádel. Un solo ciclo de animación mueve todos los que haya en pantalla.
-const PALA_SHAPES = { redonda: [76, -176, -262], lagrima: [78, -198, -272], diamante: [82, -222, -274] };   // ancho, altura de la parte más ancha, punta
+// Pala de pádel: mango con grip y cordón, corazón (el hueco triangular) y cabeza redonda, lágrima o diamante.
+const PALA_SHAPES = { redonda: [76, -192, -268], lagrima: [78, -208, -274], diamante: [82, -228, -276] };   // medio ancho, altura de la parte más ancha, punta
+const PALA_DEF = { pala: "#dcf442", palaForma: "redonda", palaDiseno: "liso", pala2: "#1e1a22", palaMarco: "#1e1a22", palaGrip: "#f4f7fc" };
+const PALA_KEYS = Object.keys(PALA_DEF);
 const AV_PALA = ["#dcf442", "#f4f7fc", "#1e1a22", "#d84a3a", "#2f6fd6", "#2fae5a", "#f08a2c", "#8a5bd6", "#e85aa0", "#35c7c0"];
-function drawRacket(g, x, y, ang, color, shape){
-  const [w, yw, top] = PALA_SHAPES[shape] || PALA_SHAPES.redonda;
-  g.save(); g.translate(x, y); g.rotate(ang); g.translate(0, 40); g.lineJoin = g.lineCap = "round"; g.strokeStyle = "#1e1a22"; g.lineWidth = 9;
-  g.fillStyle = "#1e1a22"; g.beginPath(); g.roundRect(-13, -92, 26, 104, 10); g.fill(); g.stroke();                 // mango
-  g.fillStyle = color; g.beginPath(); g.moveTo(0, -84); g.bezierCurveTo(-w * 0.85, -96, -w, yw + 44, -w, yw); g.bezierCurveTo(-w, yw - 46, -w * 0.62, top, 0, top);
-  g.bezierCurveTo(w * 0.62, top, w, yw - 46, w, yw); g.bezierCurveTo(w, yw + 44, w * 0.85, -96, 0, -84); g.closePath(); g.fill(); g.stroke();   // cabeza: redonda, lágrima o diamante
-  g.fillStyle = /^#(1|2|0)/.test(color) ? "rgba(255,255,255,.45)" : "rgba(20,20,30,.55)"; for (let r = -2; r <= 2; r++) for (let c = -2; c <= 2; c++) { if (Math.abs(r) + Math.abs(c) > 3) continue; g.beginPath(); g.arc(c * 22, (yw + top + -84) / 3 + 4 + r * 26, 6, 0, Math.PI * 2); g.fill(); }
+function drawRacket(g, x, y, ang, P){
+  P = Object.assign({}, PALA_DEF, P); for (const k of PALA_KEYS) if (!P[k]) P[k] = PALA_DEF[k];
+  const [w, yw, top] = PALA_SHAPES[P.palaForma] || PALA_SHAPES.redonda, ink = "#1e1a22", yb = -112, wf = w - 13;
+  const dark = c => { const n = parseInt(String(c).slice(1), 16) || 0; return ((n >> 16) * 3 + ((n >> 8) & 255) * 6 + (n & 255)) / 10 < 90; };
+  const face = () => { g.beginPath(); g.moveTo(0, yb - 12); g.bezierCurveTo(-wf * 0.9, yb - 12, -wf, yw + 44, -wf, yw); g.bezierCurveTo(-wf, yw - 40, -wf * 0.6, top + 13, 0, top + 13);
+    g.bezierCurveTo(wf * 0.6, top + 13, wf, yw - 40, wf, yw); g.bezierCurveTo(wf, yw + 44, wf * 0.9, yb - 12, 0, yb - 12); g.closePath(); };
+  g.save(); g.translate(x, y); g.rotate(ang); g.translate(0, 40); g.lineJoin = g.lineCap = "round"; g.strokeStyle = ink;
+  g.lineWidth = 5; g.beginPath(); g.moveTo(4, 10); g.bezierCurveTo(34, 26, 30, 66, 6, 60); g.bezierCurveTo(-8, 56, -6, 28, -2, 12); g.strokeStyle = P.palaGrip; g.stroke(); g.strokeStyle = ink;   // cordón
+  g.lineWidth = 9; g.fillStyle = P.palaMarco; g.beginPath(); g.moveTo(-13, -56); g.bezierCurveTo(-13, -96, -w, yw + 92, -w, yw); g.bezierCurveTo(-w, yw - 46, -w * 0.62, top, 0, top);   // marco y puente
+  g.bezierCurveTo(w * 0.62, top, w, yw - 46, w, yw); g.bezierCurveTo(w, yw + 92, 13, -96, 13, -56); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = P.pala; face(); g.fill();                                                                                         // cara
+  if (P.palaDiseno !== "liso") { g.save(); face(); g.clip(); g.fillStyle = P.pala2; const m = (yb + top) / 2;
+    if (P.palaDiseno === "franja") { g.beginPath(); g.moveTo(-w, m + 50); g.lineTo(w, m - 30); g.lineTo(w, m - 66); g.lineTo(-w, m + 14); g.fill(); }
+    else if (P.palaDiseno === "mitad") g.fillRect(-w, m, 2 * w, 200);
+    else if (P.palaDiseno === "punta") g.fillRect(-w, top, 2 * w, (yb - top) * 0.3);
+    else if (P.palaDiseno === "rayas") for (let i = -3; i <= 3; i++) { g.beginPath(); g.moveTo(-w, m + i * 44 + 30); g.lineTo(w, m + i * 44 - 30); g.lineTo(w, m + i * 44 - 44); g.lineTo(-w, m + i * 44 + 16); g.fill(); }
+    else if (P.palaDiseno === "lados") { g.fillRect(-w, top, w * 0.62, 300); g.fillRect(w * 0.38, top, w, 300); }
+    g.restore(); }
+  g.lineWidth = 4; face(); g.stroke();
+  const cy = (yw + top + yb) / 3 - 2; g.fillStyle = dark(P.pala) && (P.palaDiseno === "liso" || dark(P.pala2)) ? "rgba(255,255,255,.55)" : "rgba(20,20,30,.6)";                 // agujeros
+  for (let r = -2; r <= 2; r++) for (let c = -2; c <= 2; c++) { if (Math.abs(r) + Math.abs(c) > 3) continue; g.beginPath(); g.arc(c * 21, cy + r * 24, 5.5, 0, 7); g.fill(); }
+  g.save(); g.globalCompositeOperation = "destination-out"; g.fillStyle = "#000"; g.beginPath(); g.moveTo(0, -64); g.lineTo(-w * 0.36, yb - 2); g.lineTo(w * 0.36, yb - 2); g.closePath(); g.fill(); g.restore();   // corazón: se ve a través
+  g.lineWidth = 6; g.beginPath(); g.moveTo(0, -64); g.lineTo(-w * 0.36, yb - 2); g.lineTo(w * 0.36, yb - 2); g.closePath(); g.stroke();
+  g.lineWidth = 9; g.fillStyle = P.palaGrip; g.beginPath(); g.roundRect(-13, -58, 26, 70, 9); g.fill(); g.stroke();                                                     // grip
+  g.lineWidth = 3; g.strokeStyle = dark(P.palaGrip) ? "rgba(255,255,255,.4)" : "rgba(20,20,30,.35)"; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(-11, -44 + i * 15); g.lineTo(11, -52 + i * 15); g.stroke(); }
   g.restore();
 }
 function animState(t, mode){
@@ -724,7 +745,7 @@ function drawBody(cv, t){
   // La pala va fija en la mano: su mango queda perpendicular al antebrazo (codo → mano) y se pinta antes que el personaje, para que la mano lo tape y lo agarre.
   const an = DIBU.anclasDibu(A, e), vx = an.manoDer[0] - an.codoDer[0], vy = an.manoDer[1] - an.codoDer[1];
   let dx = vy, dy = -vx; if (dy > 0) { dx = -dx; dy = -dy; }
-  drawRacket(g, an.manoDer[0], an.manoDer[1], Math.atan2(dx, -dy), (cv._pala && cv._pala.pala) || "#dcf442", cv._pala && cv._pala.palaForma);
+  drawRacket(g, an.manoDer[0], an.manoDer[1], Math.atan2(dx, -dy), cv._pala);
   DIBU.dibujarDibu(g, A, e);
   if (cv._crown) { const [x, y] = an.tope, w = cv._alto * 0.2;   // corona del MVP
     g.save(); g.translate(x, y - w * 0.15); g.rotate(-0.12); g.lineJoin = "round"; g.lineWidth = 7; g.strokeStyle = "#1e1a22"; g.fillStyle = "#ffd23f";
@@ -772,13 +793,16 @@ function avatarEditor(){
   const colors = (title, k, list) => strip(title,
     list.map((c, i) => h("button", { class: "sw", type: "button", style: "background:" + c, "aria-label": title + " " + (i + 1), "aria-pressed": String(String(f[k] || "").toLowerCase() === c), onclick: () => set(k, c) })));
   const only = (list, keep) => list.filter(v => keep.includes(v));
+  const pcol = (title, k) => strip(title, AV_PALA.map((c, i) => h("button", { class: "sw", type: "button", style: "background:" + c, "aria-label": title + " " + (i + 1), "aria-pressed": String((d[k] || PALA_DEF[k]) === c), onclick: () => set(k, c) })));
+  const pchips = (title, k, names) => strip(title, Object.keys(names).map(v => h("button", { class: "chip nolead opt", type: "button", "aria-pressed": String((d[k] || PALA_DEF[k]) === v), onclick: () => set(k, v) }, names[v])));
   const body = cat === "cara" ? [opts("Género", "genero", ["hombre", "mujer"]), colors("Piel", "piel", AV_SKIN), opts("Forma de la cara", "cara", only(DIBU.CARAS_DIBU, ["ovalo", "redonda"]))]
     : cat === "pelo" ? [opts("Peinado", "pelo", DIBU.PELOS_DIBU), colors("Color de pelo", "colorPelo", AV_HAIR)]
     : cat === "rasgos" ? [opts("Ojos", "ojos", only(DIBU.OJOS_DIBU, ["grandes", "saltones", "separados", "medios", "altos", "punto"])), opts("Nariz", "nariz", DIBU.NARICES), opts("Cejas", "cejas", ["finas", "normales", "gruesas"])]
     : cat === "cuerpo" ? [opts("Tipo de cuerpo", "morfologia", ["flaco", "medio", "huevo", "fuerte"].filter(v => DIBU.MORFOLOGIAS.includes(v)), false, { flaco: "Flaco", medio: "Normal", huevo: "Gordo", fuerte: "Musculoso" }),
         opts("Estatura", "talla", only(DIBU.TALLAS, ["bajito", "normal", "alto"]))]
-    : cat === "pala" ? [strip("Color de la pala", AV_PALA.map((c, i) => h("button", { class: "sw", type: "button", style: "background:" + c, "aria-label": "Color de pala " + (i + 1), "aria-pressed": String((d.pala || "#dcf442") === c), onclick: () => set("pala", c) }))),
-        strip("Forma", ["redonda", "lagrima", "diamante"].map(v => h("button", { class: "chip nolead opt", type: "button", "aria-pressed": String((d.palaForma || "redonda") === v), onclick: () => set("palaForma", v) }, { redonda: "Redonda", lagrima: "Lágrima", diamante: "Diamante" }[v]))),
+    : cat === "pala" ? [pchips("Forma", "palaForma", { redonda: "Redonda", lagrima: "Lágrima", diamante: "Diamante" }), pcol("Color de la cara", "pala"),
+        pchips("Diseño", "palaDiseno", { liso: "Liso", franja: "Franja", mitad: "Dos colores", punta: "Punta", rayas: "Rayas", lados: "Costados" }),
+        (d.palaDiseno || "liso") === "liso" ? null : pcol("Color del diseño", "pala2"), pcol("Color del marco", "palaMarco"), pcol("Color del grip", "palaGrip"),
         h("label", { class: "f" }, "¿Qué pala usas? (opcional)", h("input", { type: "text", id: "pala-modelo", maxlength: "40", placeholder: "Marca y modelo", autocomplete: "off", value: d.palaModelo || "", oninput: e => { d.palaModelo = e.target.value; } }))]
     : cat === "extras" ? [opts("Barba", "barba", DIBU.BARBAS, true), opts("Bigote", "bigote", DIBU.BIGOTES, true), opts("Lentes", "gafas", DIBU.GAFAS_DIBU, true)]
     : cat === "abajo" ? [opts("Parte de abajo", "piernas", ["corto", "bermudas", "banador", "pantalon", "falda", "minifalda"].filter(v => DIBU.PIERNAS_DIBU.includes(v)), false, { corto: "Shorts", bermudas: "Shorts largos", banador: "Shorts cortos", pantalon: "Buzo largo", falda: "Falda", minifalda: "Falda corta" }),
@@ -799,7 +823,7 @@ function avatarEditor(){
     body,
     h("div", { class: "row" },
       h("button", { class: "btn primary", type: "button", onclick: async () => {
-        const out = { semilla: String(d.semilla) }; AV_FIELDS.forEach(k => { out[k] = f[k] ?? null; }); out.pala = d.pala || "#dcf442"; out.palaForma = d.palaForma || "redonda"; out.palaModelo = d.palaModelo || ""; const av = cleanAvatar(out);
+        const out = { semilla: String(d.semilla) }; AV_FIELDS.forEach(k => { out[k] = f[k] ?? null; }); PALA_KEYS.forEach(k => { out[k] = d[k] || PALA_DEF[k]; }); out.palaModelo = d.palaModelo || ""; const av = cleanAvatar(out);
         try { await api.saveUser(u, { avatar: av }); state.users[u] = Object.assign({}, state.users[u], { avatar: av }); state.avOpen = false; toast("Avatar guardado."); render(); } catch (err) { saveError(err); } } }, "Guardar avatar"),
       h("button", { class: "btn", type: "button", onclick: () => { state.avDraft = { semilla: "r" + Math.random().toString(36).slice(2, 9) }; render(); } }, "Al azar"),
       h("button", { class: "btn", type: "button", onclick: () => { state.avOpen = false; render(); } }, "Cancelar"),
