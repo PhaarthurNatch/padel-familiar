@@ -1,0 +1,17 @@
+{
+  "name": "Pádel familiar",
+  "short_name": "Pádel",
+  "description": "Registra tus partidos de pádel y califíquense entre todos al terminar.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f2c63",
+  "theme_color": "#0a2150",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
