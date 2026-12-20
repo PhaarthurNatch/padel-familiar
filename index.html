@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Padel Family</title>
-<meta name="description" content="Registra tus partidos de pádel, invita a los demás con un enlace y califíquense entre todos al terminar.">
+<meta name="description" content="Registra tus partidos de pádel, invita a tus amigos y califíquense entre todos al terminar.">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0a2150">
 <link rel="icon" href="icon-192.png" type="image/png">
@@ -321,7 +321,7 @@ function h(tag, attrs, ...kids){
   return e;
 }
 const $ = id => document.getElementById(id);
-const APP_VERSION = "2.7";   // sube con cada publicación
+const APP_VERSION = "2.8";   // sube con cada publicación
 const VIEWS = ["inicio", "partidos", "nuevo", "estadisticas", "perfil", "ajustes"];
 function today(){ const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
 function fmtDate(s){
@@ -825,7 +825,7 @@ function viewSignIn(joining){
     h("h2", { class: "hero" }, joining ? "Te invitaron a un partido" : "Tus partidos de pádel, con nota"),
     h("div", { class: "card" },
       h("p", { style: "margin:0" }, joining ? "Entra con tu cuenta de Google para unirte al partido y calificar a los demás."
-        : "Crea un partido, invita a los demás con un enlace y, al terminar, cada uno califica a todos, incluido a sí mismo. Todo queda en tu historial."),
+        : "Crea un partido, invita a tus amigos y, al terminar, cada uno califica a todos, incluido a sí mismo. Todo queda en tu historial."),
       h("div", null, h("button", { class: "btn primary", type: "button", onclick: async () => {
         try { await api.signIn(); }
         catch (e) { toast(e && e.code === "auth/popup-blocked" ? "El navegador bloqueó la ventana de Google. Permite las ventanas emergentes e intenta de nuevo."
@@ -847,12 +847,12 @@ function viewHome(){
     rivalryCard(), monthCard(),
     rest.length ? h("section", null, h("div", { class: "sec-head" }, h("h2", null, "Historial"), h("span", { class: "aside" }, rest.length + (rest.length === 1 ? " partido" : " partidos"))),
       months.map(g => [h("h3", { class: "month" }, monthName(g.key)), g.ms.map(matchLink)])) : null,
-    !played.length && !open.length ? h("section", null, note("Todavía no hay partidos. Toca “+ Partido” para crear el primero e invita a los demás con el enlace.")) : null
+    !played.length && !open.length ? h("section", null, note("Todavía no hay partidos. Toca “+ Partido” para crear el primero e invita a tus amigos.")) : null
   ];
 }
 function monthName(key){ const [y, mo] = key.split("-").map(Number); return y ? new Date(y, mo - 1, 1).toLocaleDateString("es-CL", { month: "long", year: "numeric" }) : "Sin fecha"; }
 function viewNew(){
-  const places = [...new Set(Object.values(state.matches).map(m => m.place).filter(Boolean))];
+  const places = [...new Set(Object.values(state.matches).map(m => m.place).filter(Boolean))], fr = friendLists().friends.map(x => x.uid);
   const u0 = me(), last = sortedMatches(true).find(m => players(m).length === 4 && players(m).includes(u0));
   const again = teams => { const ks = [...teams.a, ...teams.b];
     const data = { owner: u0, members: [...new Set([u0, ...ks.filter(k => !k.startsWith("g:"))])], guests: ks.filter(k => k.startsWith("g:")).map(k => k.slice(2)), date: today(), place: last.place || "", teams, sets: [], status: "open", votes: {}, createdAt: Date.now() };
@@ -868,21 +868,22 @@ function viewNew(){
     h("form", { class: "card", onsubmit: e => {
         e.preventDefault(); const date = $("n-date").value, u = me();
         if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return toast("Elige la fecha del partido.");
-        const data = { owner: u, members: [u], guests: [], date, place: $("n-place").value.trim(), teams: { a: [u, null], b: [null, null] }, sets: [], status: "open", votes: {}, createdAt: Date.now() };
+        const inv = (state.newInv || []).filter(k => fr.includes(k)).slice(0, 3);
+        const data = { owner: u, members: [u, ...inv], guests: [], date, place: $("n-place").value.trim(), teams: { a: [u, inv[0] || null], b: [inv[1] || null, inv[2] || null] }, sets: [], status: "open", votes: {}, createdAt: Date.now() };
+        state.newInv = [];
         const id = api.createMatch(data); state.matches[id] = normMatch(data); location.hash = "#p-" + id;
       } },
-      h("p", { class: "muted", style: "margin:0" }, "Al crearlo recibes un enlace para invitar a los otros tres. Cada uno entra con su cuenta de Google."),
+      h("div", null, h("div", { class: "optl" }, "Invita a tus amigos (hasta 3)"),
+        fr.length ? h("div", { class: "chips", role: "group", "aria-label": "Amigos invitados" }, fr.map(k => { const on = (state.newInv || []).includes(k);
+            return h("button", { class: "chip", type: "button", "aria-pressed": String(on), onclick: () => { const cur = state.newInv || [];
+              if (!on && cur.length >= 3) return toast("Un partido es de cuatro: tú y tres más.");
+              state.newInv = on ? cur.filter(x => x !== k) : [...cur, k]; const d = $("n-date").value, pl = $("n-place").value; render(); $("n-date").value = d; $("n-place").value = pl; } }, avatar(k), pname(k)); }))
+          : h("p", { class: "muted small", style: "margin:0" }, "Todavía no tienes amigos agregados. ", h("a", { href: "#ajustes", style: "color:var(--ball)" }, "Agrégalos en Ajustes"), " para invitarlos; también puedes sumar invitados sin cuenta después.")),
+      h("p", { class: "muted small", style: "margin:0" }, "A quienes invites les aparece el partido en su app, sin enlaces."),
       h("label", { class: "f" }, "Fecha", h("input", { type: "date", id: "n-date", value: today() })),
       h("label", { class: "f" }, "Lugar (opcional)", h("input", { type: "text", id: "n-place", maxlength: "60", list: "places", placeholder: "Club o cancha", autocomplete: "off" })),
       h("datalist", { id: "places" }, places.map(p => h("option", { value: p }))),
-      h("div", null, h("button", { class: "btn primary", type: "submit" }, "Crear partido"))),
-    h("form", { class: "card", onsubmit: e => {
-        e.preventDefault(); const m = /p-([A-Za-z0-9]{6,40})/.exec($("join-link").value);
-        if (!m) return toast("Ese enlace no es de un partido. Pega el enlace completo que te mandaron.");
-        location.hash = "#p-" + m[1];
-      } },
-      h("label", { class: "f" }, "¿Te mandaron un enlace? Pégalo aquí para unirte", h("input", { type: "text", id: "join-link", placeholder: "Enlace de invitación", autocomplete: "off" })),
-      h("div", null, h("button", { class: "btn", type: "submit" }, "Unirme al partido"))))];
+      h("div", null, h("button", { class: "btn primary", type: "submit" }, "Crear partido"))))];
 }
 function inviteCard(id){
   const link = location.origin + location.pathname + "#p-" + id;
@@ -911,14 +912,16 @@ function teamsCard(id, m){
     pool.every(k => sel.includes(k)) ? null : h("div", { class: "chips" }, pool.filter(k => !sel.includes(k)).map(k => { const placed = false;
       return h("button", { class: "chip" + (full && !placed ? " dim" : ""), type: "button", disabled: placed, "data-drag": placed ? null : k,
         onclick: () => full ? toast("La cancha está completa. Arrastra a " + pname(k) + " sobre quien quieras reemplazar.") : place(k) }, avatar(k), label(k)); })),
-    friendLists().friends.filter(x => !m.members.includes(x.uid)).length ? h("div", null, h("div", { class: "optl" }, "Suma a un amigo sin mandarle el enlace"),
-      h("div", { class: "chips" }, friendLists().friends.filter(x => !m.members.includes(x.uid)).map(x => h("button", { class: "chip", type: "button", onclick: () => { patchMatch(id, { members: [...m.members, x.uid] }); toast(pname(x.uid) + " ya ve este partido."); } }, avatar(x.uid), "+ " + pname(x.uid))))) : null,
+    friendLists().friends.filter(x => !m.members.includes(x.uid)).length ? h("div", null, h("div", { class: "optl" }, "Invita a un amigo"),
+      h("div", { class: "chips" }, friendLists().friends.filter(x => !m.members.includes(x.uid)).map(x => h("button", { class: "chip", type: "button", onclick: () => { const t = { a: m.teams.a.slice(), b: m.teams.b.slice() }; let put = false;
+        for (const sd of ["a", "b"]) for (let i = 0; i < 2 && !put; i++) if (!t[sd][i]) { t[sd][i] = x.uid; put = true; }
+        patchMatch(id, { members: [...m.members, x.uid], teams: t }); toast(pname(x.uid) + " quedó invitado: el partido le aparece en su app."); } }, avatar(x.uid), "+ " + pname(x.uid))))) : null,
     h("form", { class: "row", onsubmit: e => {
         e.preventDefault(); const v = $("guest-name").value.trim().slice(0, 30);
         if (!v) return; if (m.guests.includes(v)) return toast("Ese invitado ya está en la lista.");
         patchMatch(id, { guests: [...m.guests, v] });
       } },
-      h("div", { class: "grow" }, h("input", { type: "text", id: "guest-name", placeholder: "Invitado sin cuenta", maxlength: "30", "aria-label": "Nombre del invitado", autocomplete: "off" })),
+      h("div", { class: "grow" }, h("input", { type: "text", id: "guest-name", placeholder: "Alguien sin la app: su nombre", maxlength: "30", "aria-label": "Nombre del invitado", autocomplete: "off" })),
       h("button", { class: "btn", type: "submit" }, "Agregar")));
 }
 function scoreCard(id, m){
@@ -1006,8 +1009,7 @@ function viewMatch(id){
     : h("button", { class: "btn sm danger", type: "button", onclick: () => { state.confirmDel = id; render(); } }, "Eliminar partido")) : null;
   if (m.status === "open") {
     const full = players(m).length === 4;
-    return [h("section", null, head, full ? null : inviteCard(id), teamsCard(id, m), scoreCard(id, m),
-      full ? h("details", { class: "card fold" }, h("summary", null, "Enlace de invitación"), inviteCard(id)) : null,
+    return [h("section", null, head, teamsCard(id, m), scoreCard(id, m),
       h("div", { class: "row" }, h("button", { class: "btn primary", type: "button", onclick: () => {
         const sets = m.sets.filter(s => s.a + s.b > 0);
         if (players(m).length < 4) return toast("Faltan jugadores: completa las dos parejas.");
@@ -1167,7 +1169,7 @@ function viewProfile(){
   const tiles = s ? [[s.pct + "%", "Victorias en " + s.pj + " partidos"], [s.g + "–" + s.e + "–" + s.p, "Ganados–empates–perdidos"], [s.mvp, "Veces MVP"], [s.plays, "Jugadas del partido"],
     [fmtAvg(so.selfN ? so.self / so.selfN : null), "Cómo te sientes jugando"], [fmtAvg(so.othersN ? so.others / so.othersN : null), "Nota que te ponen los demás"]] : [];
   return [h("section", null,
-    h("div", { class: "sec-head" }, h("h2", null, pname(u)), h("a", { class: "aside", href: "#estadisticas" }, "Ver evolución")),
+    h("div", { class: "sec-head" }, h("h2", null, pname(u))),
     av ? h("div", { class: "card" }, bodyCanvas(u, av), av.palaModelo ? h("div", { class: "muted small", style: "text-align:center" }, "Pala: " + av.palaModelo) : null)
       : h("div", { class: "card" }, h("p", { style: "margin:0" }, "Todavía no tienes personaje."), h("div", null, h("a", { class: "btn primary", href: "#ajustes", style: "display:inline-flex;align-items:center;text-decoration:none", onclick: () => { state.avOpen = true; state.avDraft = { semilla: u }; loadDibu(); } }, "Crear avatar"))),
     s ? h("div", { class: "grid2" }, tiles.map(([n, l]) => h("div", { class: "stat", style: "background:var(--panel)" }, h("div", { class: "n" }, n), h("div", { class: "l" }, l))))
