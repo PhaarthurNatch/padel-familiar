@@ -321,7 +321,7 @@ function h(tag, attrs, ...kids){
   return e;
 }
 const $ = id => document.getElementById(id);
-const APP_VERSION = "2.10";   // sube con cada publicación
+const APP_VERSION = "2.11";   // sube con cada publicación
 const VIEWS = ["inicio", "partidos", "nuevo", "estadisticas", "perfil", "ajustes"];
 function today(){ const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
 function fmtDate(s){
@@ -678,7 +678,7 @@ function avatar(k){
 /* ---------- avatar dibujado: usa el generador de personajes (carpeta avatar/), que se carga solo cuando hace falta ---------- */
 let DIBU = null, dibuAsked = false;
 function loadDibu(){ if (dibuAsked) return; dibuAsked = true; import("./avatar/dibu.js?v=" + APP_VERSION).then(m => { DIBU = m; render(true); }).catch(() => { dibuAsked = false; }); }
-const AV_FIELDS = ["morfologia", "talla", "genero", "piel", "cara", "pelo", "colorPelo", "ojos", "nariz", "cejas", "barba", "bigote", "gafas", "sombrero", "prenda", "ropa", "pala", "palaForma"];
+const AV_FIELDS = ["morfologia", "talla", "genero", "piel", "cara", "pelo", "colorPelo", "ojos", "nariz", "cejas", "barba", "bigote", "gafas", "sombrero", "prenda", "ropa", "patron", "ropa2", "piernas", "pantalon", "calzado", "zapato", "pala", "palaForma"];
 function cleanAvatar(a){
   if (!a || typeof a !== "object") return null; const o = {};
   for (const k of [...AV_FIELDS, "semilla"]) { const v = a[k]; if (v === null) o[k] = null; else if (typeof v === "string" && /^[#\w-]{1,24}$/.test(v)) o[k] = v; }
@@ -750,11 +750,13 @@ const AV_WORDS = { ovalo: "Óvalo", nino: "Niño", tupe: "Tupé", mono: "Moño",
 const avWord = v => v == null ? "Sin" : AV_WORDS[v] || (v[0].toUpperCase() + v.slice(1).replace(/_/g, " "));
 const AV_SKIN = ["#f6d5bb", "#f2c7a6", "#f0c39c", "#e9b48e", "#d99c70", "#bf8259", "#99613f", "#7a4a30"];
 const AV_HAIR = ["#1e1a22", "#4a2f1d", "#7a4a2a", "#b8732e", "#d9a441", "#c8452c", "#9a9a9a", "#f0f0f0"];
+const AV_DARK = ["#1e1a22", "#26344d", "#2f6fd6", "#4a4e57", "#f4f7fc", "#d84a3a", "#2fae5a", "#dcf442"];
+const AV_SPORT = { prenda: "camiseta", piernas: "corto", calzado: "zapatilla", patron: "franja" };   // un avatar nuevo parte vestido para jugar
 const AV_CLOTH = ["#dcf442", "#f4f7fc", "#2f6fd6", "#d84a3a", "#2fae5a", "#f08a2c", "#8a5bd6", "#1e1a22"];
 function avatarEditor(){
   const u = me(), saved = state.users[u] && state.users[u].avatar;
   if (!state.avOpen) return h("div", { class: "card" }, h("div", { class: "row" }, avatar(u), h("b", { class: "grow" }, saved ? "Tu avatar" : "Todavía no tienes avatar"),
-    h("button", { class: "btn", type: "button", onclick: () => { state.avOpen = true; state.avDraft = Object.assign({ semilla: u }, saved || {}); loadDibu(); render(); } }, saved ? "Cambiar" : "Crear avatar")));
+    h("button", { class: "btn", type: "button", onclick: () => { state.avOpen = true; state.avDraft = Object.assign({ semilla: u }, saved || AV_SPORT); loadDibu(); render(); } }, saved ? "Cambiar" : "Crear avatar")));
   if (!DIBU) { loadDibu(); return note("Cargando el creador de avatares…"); }
   const d = state.avDraft, f = DIBU.crearAspectoDibu(Object.assign({ hervor: false }, d)).ficha, cat = state.avCat || "cara";
   const set = (k, v) => { d[k] = v; render(); };
@@ -774,12 +776,20 @@ function avatarEditor(){
         strip("Forma", ["redonda", "lagrima", "diamante"].map(v => h("button", { class: "chip nolead opt", type: "button", "aria-pressed": String((d.palaForma || "redonda") === v), onclick: () => set("palaForma", v) }, { redonda: "Redonda", lagrima: "Lágrima", diamante: "Diamante" }[v]))),
         h("label", { class: "f" }, "¿Qué pala usas? (opcional)", h("input", { type: "text", id: "pala-modelo", maxlength: "40", placeholder: "Marca y modelo", autocomplete: "off", value: d.palaModelo || "", oninput: e => { d.palaModelo = e.target.value; } }))]
     : cat === "extras" ? [opts("Barba", "barba", DIBU.BARBAS, true), opts("Bigote", "bigote", DIBU.BIGOTES, true), opts("Lentes", "gafas", DIBU.GAFAS_DIBU, true)]
-    : [opts("Gorro", "sombrero", DIBU.SOMBREROS_DIBU, true), opts("Ropa", "prenda", only(DIBU.PRENDAS, ["camiseta", "polo", "camisa", "sudadera", "jersey", "chaqueta", "tirantes"])), colors("Color de la ropa", "ropa", AV_CLOTH)];
+    : cat === "abajo" ? [opts("Parte de abajo", "piernas", ["corto", "bermudas", "banador", "pantalon", "falda", "minifalda"].filter(v => DIBU.PIERNAS_DIBU.includes(v)), false, { corto: "Shorts", bermudas: "Shorts largos", banador: "Shorts cortos", pantalon: "Buzo largo", falda: "Falda", minifalda: "Falda corta" }),
+        colors("Color de abajo", "pantalon", AV_DARK),
+        opts("Calzado", "calzado", ["zapatilla", "zapaton", "zapato", "sandalia", "chancla", "descalzo"].filter(v => DIBU.CALZADOS.includes(v)), false, { zapatilla: "Zapatillas", zapaton: "Zapatillas grandes", zapato: "Zapatos", sandalia: "Sandalias", chancla: "Chalas", descalzo: "Descalzo" }),
+        colors("Color del calzado", "zapato", AV_CLOTH)]
+    : [opts("Polera", "prenda", ["camiseta", "tirantes", "polo", "sudadera", "chaqueta", "camisa", "jersey"].filter(v => DIBU.PRENDAS.includes(v)), false, { camiseta: "Polera deportiva", tirantes: "Musculosa", polo: "Polo", sudadera: "Polerón", chaqueta: "Chaqueta", camisa: "Camisa", jersey: "Cuello alto" }),
+        colors("Color de la polera", "ropa", AV_CLOTH),
+        opts("Diseño", "patron", ["liso", "franja", "mitad", "rayas", "rayas_v", "rayo", "estrella", "emblema"].filter(v => DIBU.PATRONES_DIBU.includes(v)), false, { liso: "Liso", franja: "Franja", mitad: "Dos colores", rayas: "Rayas", rayas_v: "Rayas verticales", rayo: "Rayo", estrella: "Estrella", emblema: "Escudo" }),
+        colors("Color del diseño", "ropa2", AV_CLOTH),
+        opts("Gorro", "sombrero", ["cinta", "gorra", ...DIBU.SOMBREROS_DIBU.filter(v => v !== "cinta" && v !== "gorra")].filter(v => DIBU.SOMBREROS_DIBU.includes(v)), true, { cinta: "Cintillo", gorra: "Jockey" })];
   const cv = h("canvas", { class: "avprev", width: "336", height: "336", role: "img", "aria-label": "Vista previa de tu avatar" });
   try { DIBU.retratoDibu(cv.getContext("2d"), Object.assign({}, d), 168, 174, 336, { expresion: "contento" }); } catch (e) {}
   return h("div", { class: "card" }, h("h3", { style: "font-size:20px" }, "Tu avatar"), h("div", { class: "avrow" }, bodyCanvas(u, d), cv),
     h("p", { class: "muted small", style: "margin:0;text-align:center" }, "El círculo es tu foto de perfil."),
-    h("div", { class: "seg", role: "group", "aria-label": "Qué cambiar", "data-sx": "avtabs" }, [["cara", "Cara"], ["cuerpo", "Cuerpo"], ["pelo", "Pelo"], ["rasgos", "Rasgos"], ["extras", "Barba"], ["ropa", "Ropa"], ["pala", "Pala"]].map(([k, t]) =>
+    h("div", { class: "seg", role: "group", "aria-label": "Qué cambiar", "data-sx": "avtabs" }, [["cara", "Cara"], ["cuerpo", "Cuerpo"], ["pelo", "Pelo"], ["rasgos", "Rasgos"], ["extras", "Barba"], ["ropa", "Polera"], ["abajo", "Shorts"], ["pala", "Pala"]].map(([k, t]) =>
       h("button", { type: "button", "aria-pressed": String(k === cat), onclick: () => { state.avCat = k; render(); } }, t))),
     body,
     h("div", { class: "row" },
@@ -1171,7 +1181,7 @@ function viewProfile(){
   return [h("section", null,
     h("div", { class: "sec-head" }, h("h2", null, pname(u))),
     av ? h("div", { class: "card" }, bodyCanvas(u, av), av.palaModelo ? h("div", { class: "muted small", style: "text-align:center" }, "Pala: " + av.palaModelo) : null)
-      : h("div", { class: "card" }, h("p", { style: "margin:0" }, "Todavía no tienes personaje."), h("div", null, h("a", { class: "btn primary", href: "#ajustes", style: "display:inline-flex;align-items:center;text-decoration:none", onclick: () => { state.avOpen = true; state.avDraft = { semilla: u }; loadDibu(); } }, "Crear avatar"))),
+      : h("div", { class: "card" }, h("p", { style: "margin:0" }, "Todavía no tienes personaje."), h("div", null, h("a", { class: "btn primary", href: "#ajustes", style: "display:inline-flex;align-items:center;text-decoration:none", onclick: () => { state.avOpen = true; state.avDraft = Object.assign({ semilla: u }, AV_SPORT); loadDibu(); } }, "Crear avatar"))),
     s ? h("div", { class: "grid2" }, tiles.map(([n, l]) => h("div", { class: "stat", style: "background:var(--panel)" }, h("div", { class: "n" }, n), h("div", { class: "l" }, l))))
       : note("Tus números aparecen cuando termines tu primer partido.")),
     s ? achievementsCard(u) : null];
