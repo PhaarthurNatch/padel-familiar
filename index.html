@@ -333,7 +333,7 @@ function h(tag, attrs, ...kids){
   return e;
 }
 const $ = id => document.getElementById(id);
-const APP_VERSION = "2.14";   // sube con cada publicación
+const APP_VERSION = "2.15";   // sube con cada publicación
 const VIEWS = ["inicio", "partidos", "nuevo", "estadisticas", "perfil", "ajustes"];
 function today(){ const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
 function fmtDate(s){
@@ -367,6 +367,7 @@ const me = () => state.user ? state.user.uid : null;
 // Escala 1 a 7. Lo que se guardó antes, de 1 a 5, se convierte al leerlo: 1→1, 2→3, 3→4, 4→6, 5→7.
 const TO7 = [0, 1, 3, 4, 6, 7];
 function cleanFeel(f, max){ const o = {}; if (f && typeof f === "object") for (const k in f) { const n = Math.round(+f[k]); if (n >= 1 && n <= max) o[k] = max === 5 ? TO7[n] : n; } return o; }
+function cleanFlags(f){ const o = {}; if (f && typeof f === "object") for (const k in f) if (f[k] === true) o[k] = true; return o; }
 function normMatch(d){
   const side = x => { const a = (Array.isArray(x) ? x : []).slice(0, 2).map(v => typeof v === "string" && v ? v : null); while (a.length < 2) a.push(null); return a; };
   const votes = {};
@@ -381,7 +382,7 @@ function normMatch(d){
     date: typeof d?.date === "string" ? d.date : "", place: String(d?.place ?? ""),
     teams: { a: side(d?.teams?.a), b: side(d?.teams?.b) },
     sets: (Array.isArray(d?.sets) ? d.sets : []).slice(0, 5).map(s => ({ a: Math.max(0, Math.min(99, +s?.a || 0)), b: Math.max(0, Math.min(99, +s?.b || 0)) })),
-    status: d?.status === "played" ? "played" : "open", votes, n7: true, feel: d?.n7 ? cleanFeel(d.feel, 7) : Object.assign(cleanFeel(d?.feel, 5), cleanFeel(d?.mental, 7)), createdAt: +d?.createdAt || 0,
+    status: d?.status === "played" ? "played" : "open", votes, time: /^\d{2}:\d{2}$/.test(d?.time || "") ? d.time : "", present: cleanFlags(d?.present), done: cleanFlags(d?.done), started: !!d?.started, fixing: !!d?.fixing, n7: true, feel: d?.n7 ? cleanFeel(d.feel, 7) : Object.assign(cleanFeel(d?.feel, 5), cleanFeel(d?.mental, 7)), createdAt: +d?.createdAt || 0,
     // Partidos antiguos: solo se sabe cuántos sets ganó cada pareja, y el MVP y la jugada ya venían decididos.
     setScore: d?.setScore && typeof d.setScore === "object" ? { a: Math.max(0, Math.min(9, +d.setScore.a || 0)), b: Math.max(0, Math.min(9, +d.setScore.b || 0)) } : null,
     winner: d?.winner === "a" || d?.winner === "b" ? d.winner : null,
@@ -439,7 +440,7 @@ const demoApi = {
   avs: {}, sts: {}, async getUser(uid){ return this.people[uid] ? { name: this.people[uid], avatar: this.avs[uid] || null, stats: this.sts[uid] || null } : null; },
   async saveUser(uid, d){ if (d.name) this.people[uid] = d.name; if ("avatar" in d) this.avs[uid] = d.avatar; if (d.stats) this.sts[uid] = d.stats; },
   createMatch(data){ const id = "demo" + String(++this.n).padStart(4, "0"); this.store[id] = JSON.parse(JSON.stringify(data)); this.emit(); return id; },
-  updateMatch(id, patch){ const m = this.store[id]; if (!m) return; for (const k in patch) { const v = JSON.parse(JSON.stringify(patch[k])); if (k.startsWith("votes.")) (m.votes = m.votes || {})[k.slice(6)] = v; else if (k.startsWith("mental.")) (m.mental = m.mental || {})[k.slice(7)] = v; else m[k] = v; } this.emit(); },
+  updateMatch(id, patch){ const m = this.store[id]; if (!m) return; for (const k in patch) { const v = JSON.parse(JSON.stringify(patch[k])); if (k.startsWith("votes.")) (m.votes = m.votes || {})[k.slice(6)] = v; else if (k.startsWith("mental.")) (m.mental = m.mental || {})[k.slice(7)] = v; else if (/^(present|done)\./.test(k)) { const [f, id2] = k.split("."); (m[f] = m[f] || {})[id2] = v; } else m[k] = v; } this.emit(); },
   async joinMatch(id, uid){ const m = this.store[id]; if (!m) throw { code: "not-found" }; if (!m.members.includes(uid)) m.members.push(uid); this.emit(); },
   deleteMatch(id){ delete this.store[id]; this.emit(); },
   fr: {}, fcb: null,
@@ -510,7 +511,7 @@ function loadNames(){
 function patchMatch(id, patch){
   const m = state.matches[id]; if (!m) return;
   const next = Object.assign({}, m);
-  for (const k in patch) { if (k.startsWith("votes.")) next.votes = Object.assign({}, m.votes, { [k.slice(6)]: patch[k] }); else if (k.startsWith("mental.")) next.feel = Object.assign({}, m.feel, { [k.slice(7)]: patch[k] }); else next[k] = patch[k]; }
+  for (const k in patch) { if (k.startsWith("votes.")) next.votes = Object.assign({}, m.votes, { [k.slice(6)]: patch[k] }); else if (k.startsWith("mental.")) next.feel = Object.assign({}, m.feel, { [k.slice(7)]: patch[k] }); else if (/^(present|done)\./.test(k)) { const [f, id2] = k.split("."); next[f] = Object.assign({}, next[f], { [id2]: patch[k] }); } else next[k] = patch[k]; }
   state.matches[id] = normMatch(next); api.updateMatch(id, patch); render();
 }
 
@@ -540,6 +541,11 @@ function mvpOf(m){ // quienes tienen más votos; con empate comparten el MVP
 }
 function ratingOf(m, k){ let s = 0, n = 0; for (const v of Object.values(m.votes)) if (v.stars[k]) { s += v.stars[k]; n++; } return n ? s / n : null; }
 function voters(m){ return players(m).filter(p => !p.startsWith("g:")); }
+// Un partido se reserva; empieza cuando todos los jugadores con cuenta marcan presente y se cierra cuando todos marcan que terminó.
+function phase(m){
+  if (m.status !== "open") return "played"; if (m.fixing) return "fix";
+  return players(m).length === 4 && (m.started || voters(m).every(k => m.present[k])) ? "play" : "booked";
+}
 function pendingFor(m){ const u = me(); return m.status === "played" && !m.legacy && players(m).includes(u) && !m.votes[u]; }
 function allStats(){
   const st = {}, get = k => st[k] || (st[k] = { id: k, pj: 0, g: 0, p: 0, e: 0, sw: 0, sl: 0, gw: 0, gl: 0, mvp: 0, plays: 0, rs: 0, rn: 0, form: [] });
@@ -851,9 +857,12 @@ function board(m, big){
     h("span", { class: "sets" }, sets.map(s => { const mine = side === "a" ? s.a : s.b, other = side === "a" ? s.b : s.a; return h("span", { class: mine > other ? "up" : "" }, mine); })));
   return h("div", { class: "board" + (big ? " big" : "") }, team("a"), team("b"));
 }
-function metaLine(m){ return fmtDate(m.date) + (m.place ? " · " + m.place : ""); }
+function metaLine(m){ return fmtDate(m.date) + (m.time ? " · " + m.time : "") + (m.place ? " · " + m.place : ""); }
 function statusPill(m){
-  if (m.status === "open") return h("span", { class: "pill" }, "En curso");
+  if (m.status === "open") { const ph = phase(m), v = voters(m), u = me();
+    if (ph === "fix") return h("span", { class: "pill" }, "En corrección");
+    if (ph === "play") return v.includes(u) && !m.done[u] ? h("span", { class: "pill warn" }, "En juego") : h("span", { class: "pill" }, "En juego · " + v.filter(k => m.done[k]).length + " de " + v.length + " terminaron");
+    return v.includes(u) && !m.present[u] && m.date <= today() ? h("span", { class: "pill warn" }, "Marca que estás") : h("span", { class: "pill" }, "Reservado · " + v.filter(k => m.present[k]).length + " de " + v.length + " presentes"); }
   if (pendingFor(m)) return h("span", { class: "pill warn" }, "Falta tu calificación");
   const mv = mvpOf(m).ids; return mv.length ? h("span", { class: "pill mvp" }, "MVP · " + mv.map(pname).join(" y ")) : null;
 }
@@ -890,7 +899,8 @@ function viewHome(){
   }
   return [
     claimCard(),
-    open.length ? h("section", null, h("div", { class: "sec-head" }, h("h2", null, "En curso")), open.map(matchLink)) : null,
+    open.some(m => phase(m) !== "booked") ? h("section", null, h("div", { class: "sec-head" }, h("h2", null, "En juego")), open.filter(m => phase(m) !== "booked").map(matchLink)) : null,
+    open.some(m => phase(m) === "booked") ? h("section", null, h("div", { class: "sec-head" }, h("h2", null, "Reservados"), h("span", { class: "aside" }, "Próximos partidos")), open.filter(m => phase(m) === "booked").reverse().map(matchLink)) : null,
     pend.length ? h("section", null, h("div", { class: "sec-head" }, h("h2", null, "Por calificar"), h("span", { class: "aside" }, String(pend.length))), pend.map(matchLink)) : null,
     rivalryCard(), monthCard(),
     rest.length ? h("section", null, h("div", { class: "sec-head" }, h("h2", null, "Historial"), h("span", { class: "aside" }, rest.length + (rest.length === 1 ? " partido" : " partidos"))),
@@ -931,7 +941,7 @@ function viewNew(){
   const pairUp = t => h("div", { class: "same" }, h("span", null, t.a.map(pname).join(" / ")), h("span", { class: "vs" }, "vs"), h("span", null, t.b.map(pname).join(" / ")));
   const mix = last && { a: [last.teams.a[0], last.teams.b[0]], b: [last.teams.a[1], last.teams.b[1]] };
   return [h("section", null,
-    h("div", { class: "sec-head" }, h("h2", null, "Nuevo partido")),
+    h("div", { class: "sec-head" }, h("h2", null, "Reservar partido")),
     last ? h("div", { class: "card" }, h("h3", { style: "font-size:20px" }, "Los mismos cuatro"), pairUp(last.teams),
       h("div", { class: "row" }, h("button", { class: "btn primary", type: "button", onclick: () => again({ a: last.teams.a.slice(), b: last.teams.b.slice() }) }, "Jugar con las mismas parejas"),
         h("button", { class: "btn", type: "button", onclick: () => again(mix) }, "Mezclar parejas")),
@@ -940,7 +950,7 @@ function viewNew(){
         e.preventDefault(); const date = $("n-date").value, u = me();
         if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return toast("Elige la fecha del partido.");
         const inv = (state.newInv || []).filter(k => fr.includes(k)).slice(0, 3);
-        const data = { owner: u, members: [u, ...inv], guests: [], date, place: $("n-place").value.trim(), teams: { a: [u, inv[0] || null], b: [inv[1] || null, inv[2] || null] }, sets: [], status: "open", votes: {}, createdAt: Date.now() };
+        const data = { owner: u, members: [u, ...inv], guests: [], date, time: /^\d{2}:\d{2}$/.test($("n-time").value) ? $("n-time").value : "", place: $("n-place").value.trim(), teams: { a: [u, inv[0] || null], b: [inv[1] || null, inv[2] || null] }, sets: [], status: "open", votes: {}, createdAt: Date.now() };
         state.newInv = [];
         const id = api.createMatch(data); state.matches[id] = normMatch(data); location.hash = "#p-" + id;
       } },
@@ -948,13 +958,14 @@ function viewNew(){
         fr.length ? h("div", { class: "chips", role: "group", "aria-label": "Amigos invitados" }, fr.map(k => { const on = (state.newInv || []).includes(k);
             return h("button", { class: "chip", type: "button", "aria-pressed": String(on), onclick: () => { const cur = state.newInv || [];
               if (!on && cur.length >= 3) return toast("Un partido es de cuatro: tú y tres más.");
-              state.newInv = on ? cur.filter(x => x !== k) : [...cur, k]; const d = $("n-date").value, pl = $("n-place").value; render(); $("n-date").value = d; $("n-place").value = pl; } }, avatar(k), pname(k)); }))
+              state.newInv = on ? cur.filter(x => x !== k) : [...cur, k]; const d = $("n-date").value, pl = $("n-place").value, tm = $("n-time").value; render(); $("n-date").value = d; $("n-place").value = pl; $("n-time").value = tm; } }, avatar(k), pname(k)); }))
           : h("p", { class: "muted small", style: "margin:0" }, "Todavía no tienes amigos agregados. ", h("a", { href: "#ajustes", style: "color:var(--ball)" }, "Agrégalos en Ajustes"), " para invitarlos; también puedes sumar invitados sin cuenta después.")),
       h("p", { class: "muted small", style: "margin:0" }, "A quienes invites les aparece el partido en su app, sin enlaces."),
-      h("label", { class: "f" }, "Fecha", h("input", { type: "date", id: "n-date", value: today() })),
+      h("div", { class: "row" }, h("label", { class: "f grow" }, "Fecha", h("input", { type: "date", id: "n-date", value: today() })), h("label", { class: "f grow" }, "Hora (opcional)", h("input", { type: "time", id: "n-time" }))),
       h("label", { class: "f" }, "Lugar (opcional)", h("input", { type: "text", id: "n-place", maxlength: "60", list: "places", placeholder: "Club o cancha", autocomplete: "off" })),
       h("datalist", { id: "places" }, places.map(p => h("option", { value: p }))),
-      h("div", null, h("button", { class: "btn primary", type: "submit" }, "Crear partido"))))];
+      h("p", { class: "muted small", style: "margin:0" }, "Queda reservado. El día del partido cada uno marca que está presente y ahí comienza."),
+      h("div", null, h("button", { class: "btn primary", type: "submit" }, "Reservar partido"))))];
 }
 function inviteCard(id){
   const link = location.origin + location.pathname + "#p-" + id;
@@ -1073,20 +1084,52 @@ function viewMatch(id){
       api.joinMatch(id, u).then(() => toast("Te uniste al partido.")).catch(() => { state.joinFail[id] = true; render(); }); }
     return [h("section", null, note("Abriendo el partido…"))];
   }
-  const head = h("div", { class: "sec-head" }, h("h2", null, m.status === "open" ? "Partido en curso" : "Partido terminado"), h("span", { class: "aside" }, metaLine(m)));
+  const head = h("div", { class: "sec-head" }, h("h2", null, { booked: "Partido reservado", play: "Partido en juego", fix: "Corregir partido", played: "Partido terminado" }[phase(m)]), h("span", { class: "aside" }, metaLine(m)));
   const del = m.owner === u ? (state.confirmDel === id
     ? [h("span", { class: "small" }, "¿Eliminar este partido para todos?"), h("button", { class: "btn sm danger", type: "button", onclick: () => { api.deleteMatch(id); delete state.matches[id]; state.confirmDel = null; toast("Partido eliminado."); location.hash = "#partidos"; } }, "Sí, eliminar"),
        h("button", { class: "btn sm", type: "button", onclick: () => { state.confirmDel = null; render(); } }, "Cancelar")]
     : h("button", { class: "btn sm danger", type: "button", onclick: () => { state.confirmDel = id; render(); } }, "Eliminar partido")) : null;
   if (m.status === "open") {
-    const full = players(m).length === 4;
-    return [h("section", null, head, teamsCard(id, m), scoreCard(id, m),
+    const ph = phase(m), v = voters(m), ps = players(m), inM = v.includes(u), sets = m.sets.filter(x => x.a + x.b > 0);
+    const who = (flag, yes, no) => ps.map(k => h("div", { class: "frow" }, avatar(k), h("b", { class: "grow" }, label(k)),
+      k.startsWith("g:") ? h("span", { class: "pill" }, "Sin la app") : m[flag][k] ? h("span", { class: "pill mvp" }, yes) : h("span", { class: "pill" }, no)));
+    if (ph === "fix") return [h("section", null, head, teamsCard(id, m), scoreCard(id, m),
       h("div", { class: "row" }, h("button", { class: "btn primary", type: "button", onclick: () => {
-        const sets = m.sets.filter(s => s.a + s.b > 0);
-        if (players(m).length < 4) return toast("Faltan jugadores: completa las dos parejas.");
+        if (ps.length < 4) return toast("Faltan jugadores: completa las dos parejas.");
         if (!sets.length) return toast("Falta el marcador: anota al menos un set.");
-        patchMatch(id, { sets, status: "played" }); window.scrollTo(0, 0); confetti();
-      } }, "Terminar partido"), del))];
+        patchMatch(id, { sets, status: "played", fixing: false }); window.scrollTo(0, 0);
+      } }, "Guardar corrección"), del))];
+    if (ph === "booked") return [h("section", null, head,
+      h("div", { class: "card" }, h("div", { class: "row" },
+          h("label", { class: "f grow" }, "Fecha", h("input", { type: "date", value: m.date, onchange: e => { if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) patchMatch(id, { date: e.target.value }); } })),
+          h("label", { class: "f grow" }, "Hora", h("input", { type: "time", value: m.time, onchange: e => patchMatch(id, { time: e.target.value }) }))),
+        h("label", { class: "f" }, "Lugar", h("input", { type: "text", maxlength: "60", value: m.place, placeholder: "Club o cancha", autocomplete: "off", onchange: e => patchMatch(id, { place: e.target.value.trim() }) }))),
+      teamsCard(id, m),
+      h("div", { class: "card" }, h("h3", { style: "font-size:20px" }, "¿Quién está?"),
+        ps.length < 4 ? h("p", { class: "muted small", style: "margin:0" }, "Faltan jugadores: completa las dos parejas para poder empezar.") : h("p", { class: "muted small", style: "margin:0" }, "El partido comienza cuando todos marquen que están presentes."),
+        who("present", "Presente", "Falta"),
+        h("div", { class: "row" }, inM ? (m.present[u]
+            ? h("button", { class: "btn", type: "button", onclick: () => patchMatch(id, { ["present." + u]: false }) }, "Ya no estoy")
+            : h("button", { class: "btn primary", type: "button", onclick: () => { patchMatch(id, { ["present." + u]: true }); toast("Listo, estás presente."); } }, "Estoy presente")) : null,
+          m.owner === u && ps.length === 4 ? h("button", { class: "btn sm", type: "button", onclick: () => patchMatch(id, { started: true }) }, "Empezar sin esperar") : null)),
+      h("div", { class: "row" }, del))];
+    const finish = extra => {
+      if (!sets.length) return toast("Falta el marcador: anota al menos un set.");
+      patchMatch(id, Object.assign({ sets, status: "played" }, extra)); window.scrollTo(0, 0); confetti();
+    };
+    return [h("section", null, head, scoreCard(id, m),
+      h("div", { class: "card" }, h("h3", { style: "font-size:20px" }, "¿Terminó el partido?"),
+        h("p", { class: "muted small", style: "margin:0" }, "Se cierra cuando todos marquen que terminó. Ahí aparecen el resultado y las preguntas de MVP y jugada del partido."),
+        who("done", "Terminó", "Jugando"),
+        h("div", { class: "row" }, inM ? (m.done[u]
+            ? h("button", { class: "btn", type: "button", onclick: () => patchMatch(id, { ["done." + u]: false }) }, "Todavía no termina")
+            : h("button", { class: "btn primary", type: "button", onclick: () => {
+                if (!sets.length) return toast("Falta el marcador: anota al menos un set.");
+                if (v.every(k => k === u || m.done[k])) finish({ ["done." + u]: true }); else { patchMatch(id, { ["done." + u]: true }); toast("Anotado. Falta que los demás marquen que terminó."); }
+              } }, "Terminó el partido")) : null,
+          m.owner === u ? h("button", { class: "btn sm", type: "button", onclick: () => finish({}) }, "Terminar para todos") : null)),
+      h("details", { class: "card fold" }, h("summary", null, "Cambiar parejas"), teamsCard(id, m)),
+      h("div", { class: "row" }, del))];
   }
   const feelCard = players(m).includes(u) ? h("div", { class: "card" }, h("h3", { style: "font-size:20px" }, "Mental"),
     feelPicker(feeling(m, u), n => setFeel(id, n)), h("p", { class: "muted small", style: "margin:0" }, "Lo ves en Estadísticas, en tu evolución.")) : null;
@@ -1103,7 +1146,7 @@ function viewMatch(id){
     inMatch && !voted ? null : resultsCard(m),
     h("div", { class: "row" },
       inMatch && voted && !editing ? h("button", { class: "btn sm", type: "button", onclick: () => { state.editVote[id] = true; render(); } }, "Cambiar mi calificación") : null,
-      h("button", { class: "btn sm", type: "button", onclick: () => patchMatch(id, { status: "open" }) }, "Corregir marcador o parejas"), del))];
+      h("button", { class: "btn sm", type: "button", onclick: () => patchMatch(id, { status: "open", fixing: true }) }, "Corregir marcador o parejas"), del))];
 }
 /* ---------- gráficos ---------- */
 function sv(tag, attrs, ...kids){
