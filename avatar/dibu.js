@@ -4468,6 +4468,7 @@ export function anclasDibu(aspecto, estado) {
     pecho: en(mon ? S.enCab(0, 0.35 * A.b) : ap(S.M, CX, A.T.yH + 0.4 * A.T.torsoL)),
     manoIzq: en([S.brazos[0].mx, S.brazos[0].my]),
     manoDer: en([S.brazos[1].mx, S.brazos[1].my]),
+    codoIzq: en([S.brazos[0].cx, S.brazos[0].cy]), codoDer: en([S.brazos[1].cx, S.brazos[1].cy]),   // (Padel Family) los codos
     pies: [CX, SUELO],
     tope: en(S.enCab(0, -A.b * (1 + A.tope))),
   };

@@ -61,6 +61,7 @@ section{display:flex;flex-direction:column;gap:12px}
 .sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 .sec-head h2{font-size:26px}
 .sec-head .aside{color:var(--muted);font-size:14px}
+.sec-head a.aside{color:var(--ball);font-weight:600;min-height:44px;display:inline-flex;align-items:center}
 .card{background:var(--panel);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:12px}
 .muted{color:var(--muted)}
 .small{font-size:14px}
@@ -199,8 +200,8 @@ details.fold>div{display:flex;flex-direction:column;gap:12px;padding-top:8px}
 .frow{display:flex;align-items:center;gap:10px;min-height:48px}
 .frow .av{width:36px;height:36px}
 .frow .btn{min-height:40px;padding:4px 14px;font-size:14px}
-nav.tabs a{position:relative}
-.badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--loss);color:#3a0d05;border-radius:999px;min-width:18px;height:18px;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 4px}
+.userchip{position:relative}
+.badge{position:absolute;top:-6px;left:22px;background:var(--loss);color:#3a0d05;border-radius:999px;min-width:18px;height:18px;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 4px}
 /* Avatar dibujado */
 .av.pic{background:var(--panel-2);object-fit:cover;overflow:hidden}
 .userchip .av{width:34px;height:34px}
@@ -290,8 +291,8 @@ function h(tag, attrs, ...kids){
   return e;
 }
 const $ = id => document.getElementById(id);
-const APP_VERSION = "2.1";   // sube con cada publicación
-const VIEWS = ["inicio", "partidos", "nuevo", "estadisticas", "perfil"];
+const APP_VERSION = "2.2";   // sube con cada publicación
+const VIEWS = ["inicio", "partidos", "nuevo", "estadisticas", "perfil", "ajustes"];
 function today(){ const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
 function fmtDate(s){
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ""); if (!m) return "Sin fecha";
@@ -565,7 +566,7 @@ function avatarImg(k, a){
 }
 // Personaje de cuerpo entero, animado y con su paleta de pádel. Un solo ciclo de animación mueve todos los que haya en pantalla.
 function drawRacket(g, x, y, ang, color){
-  g.save(); g.translate(x, y); g.rotate(ang); g.lineJoin = g.lineCap = "round"; g.strokeStyle = "#1e1a22"; g.lineWidth = 9;
+  g.save(); g.translate(x, y); g.rotate(ang); g.translate(0, 40); g.lineJoin = g.lineCap = "round"; g.strokeStyle = "#1e1a22"; g.lineWidth = 9;
   g.fillStyle = "#1e1a22"; g.beginPath(); g.roundRect(-13, -92, 26, 104, 10); g.fill(); g.stroke();                 // mango
   g.fillStyle = color; g.beginPath(); g.ellipse(0, -176, 74, 92, 0, 0, Math.PI * 2); g.fill(); g.stroke();          // cabeza
   g.fillStyle = "rgba(20,20,30,.55)"; for (let r = -2; r <= 2; r++) for (let c = -2; c <= 2; c++) { if (Math.abs(r) + Math.abs(c) > 3) continue; g.beginPath(); g.arc(c * 22, -176 + r * 26, 6, 0, Math.PI * 2); g.fill(); }
@@ -574,15 +575,18 @@ function drawRacket(g, x, y, ang, color){
 function animState(t){
   const sw = Math.sin(t * 2.2), bl = t % 3.4;
   return { expresion: "contento", t, hervor: Math.floor(t * 5), parpadeo: bl < 0.14 ? 1 - Math.abs(bl - 0.07) / 0.07 : 0, mira: [0.5 * Math.sin(t * 0.7), 0.15 * Math.sin(t * 1.1)],
-    ladeo: 4 * Math.sin(t * 1.1), brazoDer: { hombro: 62 + 22 * sw, codo: 58 + 18 * Math.sin(t * 2.2 + 0.8) }, brazoIzq: { hombro: 14 + 5 * Math.sin(t * 1.6), codo: 12 } };
+    ladeo: 4 * Math.sin(t * 1.1), manoDer: "puno", brazoDer: { hombro: 56 + 7 * sw, codo: 36 + 12 * Math.sin(t * 2.2 + 0.8) }, brazoIzq: { hombro: 14 + 5 * Math.sin(t * 1.6), codo: 12 } };
 }
 function drawBody(cv, t){
   const g = cv.getContext("2d"), L = DIBU.LIENZO_DIBU, e = animState(t), A = cv._asp;
   if (!cv._alto) cv._alto = L.suelo - DIBU.anclasDibu(A, {}).tope[1];          // alto del personaje: se encuadra a su medida, con aire para la paleta
   const k = Math.min((cv.height - 16) / (cv._alto * 1.42), cv.width / (cv._alto * 1.05));
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.setTransform(k, 0, 0, k, cv.width * 0.44 - L.cx * k, cv.height - 8 - L.suelo * k);
-  const an = DIBU.anclasDibu(A, e); DIBU.dibujarDibu(g, A, e);
-  drawRacket(g, an.manoDer[0], an.manoDer[1], (20 + 16 * Math.sin(t * 2.2 + 0.4)) * Math.PI / 180, A.ficha.ropa2 || "#dcf442");
+  // La pala va fija en la mano: su mango queda perpendicular al antebrazo (codo → mano) y se pinta antes que el personaje, para que la mano lo tape y lo agarre.
+  const an = DIBU.anclasDibu(A, e), vx = an.manoDer[0] - an.codoDer[0], vy = an.manoDer[1] - an.codoDer[1];
+  let dx = vy, dy = -vx; if (dy > 0) { dx = -dx; dy = -dy; }
+  drawRacket(g, an.manoDer[0], an.manoDer[1], Math.atan2(dx, -dy), A.ficha.ropa2 || "#dcf442");
+  DIBU.dibujarDibu(g, A, e);
 }
 function bodyCanvas(k, a){
   if (!DIBU) { loadDibu(); return null; }
@@ -609,7 +613,7 @@ const AV_HAIR = ["#1e1a22", "#4a2f1d", "#7a4a2a", "#b8732e", "#d9a441", "#c8452c
 const AV_CLOTH = ["#dcf442", "#f4f7fc", "#2f6fd6", "#d84a3a", "#2fae5a", "#f08a2c", "#8a5bd6", "#1e1a22"];
 function avatarEditor(){
   const u = me(), saved = state.users[u] && state.users[u].avatar;
-  if (!state.avOpen) return h("div", { class: "card" }, saved ? bodyCanvas(u, saved) : null, h("div", { class: "row" }, avatar(u), h("b", { class: "grow" }, saved ? pname(u) : "Todavía no tienes avatar"),
+  if (!state.avOpen) return h("div", { class: "card" }, h("div", { class: "row" }, avatar(u), h("b", { class: "grow" }, saved ? "Tu avatar" : "Todavía no tienes avatar"),
     h("button", { class: "btn", type: "button", onclick: () => { state.avOpen = true; state.avDraft = Object.assign({ semilla: u }, saved || {}); loadDibu(); render(); } }, saved ? "Cambiar" : "Crear avatar")));
   if (!DIBU) { loadDibu(); return note("Cargando el creador de avatares…"); }
   const d = state.avDraft, f = DIBU.crearAspectoDibu(Object.assign({ hervor: false }, d)).ficha, cat = state.avCat || "cara";
@@ -992,25 +996,34 @@ function viewStats(){
   return [h("section", null, h("div", { class: "sec-head" }, h("h2", null, "Estadísticas")), seg, body)];
 }
 function viewProfile(){
-  const u = me(), s = allStats()[u], so = selfVsOthers();
+  const u = me(), s = allStats()[u], so = selfVsOthers(), av = state.users[u] && state.users[u].avatar;
   const tiles = s ? [[s.pj, "Partidos jugados"], [s.pct + "%", "Victorias (" + s.g + " de " + s.pj + ")"], [s.e + " / " + s.p, "Empates / derrotas"], [s.mvp, "Veces MVP"], [s.plays, "Jugadas del partido"],
     [s.sw + "–" + s.sl, "Sets ganados–perdidos"], [(s.gw - s.gl > 0 ? "+" : "") + (s.gw - s.gl), "Diferencia de games"],
-    [fmtAvg(so.selfN ? so.self / so.selfN : null), "Nota que te pones tú"], [fmtAvg(so.othersN ? so.others / so.othersN : null), "Nota que te ponen los demás"]] : [];
+    [fmtAvg(so.selfN ? so.self / so.selfN : null), "Cómo te sientes jugando"], [fmtAvg(so.othersN ? so.others / so.othersN : null), "Nota que te ponen los demás"]] : [];
   return [h("section", null,
-    h("div", { class: "sec-head" }, h("h2", null, "Tu perfil")),
-    avatarEditor(), friendsCard(),
+    h("div", { class: "sec-head" }, h("h2", null, pname(u)), h("a", { class: "aside", href: "#ajustes" }, "Ajustes")),
+    av ? h("div", { class: "card" }, bodyCanvas(u, av))
+      : h("div", { class: "card" }, h("p", { style: "margin:0" }, "Todavía no tienes personaje."), h("div", null, h("a", { class: "btn primary", href: "#ajustes", style: "display:inline-flex;align-items:center;text-decoration:none", onclick: () => { state.avOpen = true; state.avDraft = { semilla: u }; loadDibu(); } }, "Crear avatar"))),
+    s ? h("div", { class: "grid2" }, tiles.map(([n, l]) => h("div", { class: "stat", style: "background:var(--panel)" }, h("div", { class: "n" }, n), h("div", { class: "l" }, l))))
+      : note("Tus números aparecen cuando termines tu primer partido."))];
+}
+// Ajustes: se abren tocando tu nombre, arriba a la derecha.
+function viewSettings(){
+  const u = me();
+  return [h("section", null,
+    h("div", { class: "sec-head" }, h("h2", null, "Ajustes")),
+    avatarEditor(),
     h("form", { class: "card", onsubmit: async e => {
         e.preventDefault(); const v = $("my-name").value.trim().slice(0, 30); if (!v) return toast("Escribe un nombre.");
         try { await api.saveUser(u, { name: v }); state.users[u] = Object.assign({}, state.users[u], { name: v }); state.user.name = v; toast("Nombre actualizado."); render(); } catch (err) { saveError(err); }
       } },
       h("label", { class: "f" }, "Tu nombre en los partidos", h("input", { type: "text", id: "my-name", value: pname(u), maxlength: "30", autocomplete: "off" })),
-      h("div", { class: "row" }, h("button", { class: "btn", type: "submit" }, "Guardar nombre"),
-        h("button", { class: "btn danger", type: "button", onclick: () => api.signOut() }, "Cerrar sesión"))),
-    s ? h("div", { class: "grid2" }, tiles.map(([n, l]) => h("div", { class: "stat", style: "background:var(--panel)" }, h("div", { class: "n" }, n), h("div", { class: "l" }, l))))
-      : note("Tus números aparecen cuando termines tu primer partido."),
+      h("div", null, h("button", { class: "btn", type: "submit" }, "Guardar nombre"))),
+    friendsCard(),
     h("details", { class: "card fold", open: state.oldOpen || !!IMP.data, ontoggle: e => { state.oldOpen = e.target.open; } },
       h("summary", null, "Partidos antiguos: importar y compartir"), h("div", null, shareHistoryCard(), importCard())),
-    installCard())];
+    installCard(),
+    h("div", null, h("button", { class: "btn danger", type: "button", onclick: () => api.signOut() }, "Cerrar sesión")))];
 }
 
 /* ---------- amigos: solicitud pendiente hasta que la otra persona acepta ---------- */
@@ -1059,7 +1072,7 @@ function viewFriendLink(uid){
         : f.status === "accepted" ? h("p", { style: "margin:0" }, "Ya son amigos.")
         : f.to === u ? h("div", null, h("button", { class: "btn primary", type: "button", onclick: () => friendDo(() => api.acceptFriend(fid(u, uid)), "Ahora son amigos.") }, "Aceptar su solicitud"))
         : h("p", { style: "margin:0" }, "Solicitud enviada. Falta que la acepte.")],
-      h("div", null, h("a", { class: "btn", href: "#perfil", style: "display:inline-flex;align-items:center;text-decoration:none" }, "Ir a mi perfil"))))];
+      h("div", null, h("a", { class: "btn", href: "#ajustes", style: "display:inline-flex;align-items:center;text-decoration:none" }, "Ver mis amigos"))))];
 }
 
 /* ---------- partidos antiguos: importar, compartir y reclamar tu nombre ---------- */
@@ -1245,21 +1258,20 @@ function render(fromData){
   const r = route(), ae = document.activeElement;
   // No reconstruir mientras alguien escribe en un campo.
   if (fromData && ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && $("app").contains(ae)) return;
-  const tabOf = r.v === "amigo" ? "perfil" : r.v === "partidos" || r.v === "partido" || r.v === "nuevo" || r.v === "historial" ? "inicio" : r.v;
+  const tabOf = r.v === "amigo" ? "ajustes" : r.v === "partidos" || r.v === "partido" || r.v === "nuevo" || r.v === "historial" ? "inicio" : r.v;
   const fab = !!state.user && state.got && (tabOf === "inicio" && r.v !== "partido" && r.v !== "nuevo" && r.v !== "historial");
-  const pt = document.querySelector('nav.tabs a[data-v="perfil"]'), nIn = state.user ? friendLists().incoming.length : 0, old = pt.querySelector(".badge");
-  if (old) old.remove(); if (nIn) pt.append(h("span", { class: "badge", "aria-label": nIn + " solicitudes de amistad" }, nIn));
+  const nIn = state.user ? friendLists().incoming.length : 0;
   $("fab").hidden = !fab; document.body.classList.toggle("has-fab", fab);
   document.querySelectorAll("nav.tabs a").forEach(a => { if (a.dataset.v === tabOf) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
-  $("who").replaceChildren(...(state.user ? [h("a", { class: "userchip", href: "#perfil" }, avatar(me()), pname(me()))] : []));
+  $("who").replaceChildren(...(state.user ? [h("a", { class: "userchip", href: "#ajustes", "aria-label": "Ajustes y amigos de " + pname(me()) }, avatar(me()), pname(me()), nIn ? h("span", { class: "badge", "aria-label": nIn + " solicitudes de amistad" }, nIn) : null)] : []));
   document.querySelector("nav.tabs").hidden = !state.user;
   let kids;
   if (!state.authReady) kids = [h("section", null, note("Cargando…"))];
   else if (!state.user) kids = viewSignIn(r.v === "partido" || r.v === "historial");
   else if (state.failed) kids = [h("section", null, note("No se pudo abrir tus partidos. Vuelve a cargar la página; si sigue igual, cierra sesión y entra de nuevo."))];
   else if (!state.got) kids = [h("section", null, note(state.slow ? "Todavía no se puede llegar a los datos. La página sigue intentando; revisa tu conexión." : "Cargando tus partidos…"))];
-  else kids = r.v === "amigo" ? viewFriendLink(r.uid) : r.v === "historial" ? viewHistoryJoin(r.ids) : r.v === "partido" ? viewMatch(r.id) : r.v === "nuevo" ? viewNew() : r.v === "estadisticas" ? viewStats() : r.v === "perfil" ? viewProfile() : viewHome();
-  if (state.authReady && r.v !== "perfil") kids.unshift(installBanner());
+  else kids = r.v === "amigo" ? viewFriendLink(r.uid) : r.v === "historial" ? viewHistoryJoin(r.ids) : r.v === "partido" ? viewMatch(r.id) : r.v === "nuevo" ? viewNew() : r.v === "estadisticas" ? viewStats() : r.v === "perfil" ? viewProfile() : r.v === "ajustes" ? viewSettings() : viewHome();
+  if (state.authReady && r.v !== "ajustes") kids.unshift(installBanner());
   document.querySelectorAll("[data-sx]").forEach(el => { AV_SX[el.dataset.sx] = el.scrollLeft; });   // antes de redibujar, recuerda cada fila deslizada
   $("app").replaceChildren(...kids.filter(Boolean));
   document.querySelectorAll("[data-sx]").forEach(el => { const x = AV_SX[el.dataset.sx]; if (x) el.scrollLeft = x; });
