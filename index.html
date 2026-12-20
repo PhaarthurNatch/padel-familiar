@@ -156,12 +156,17 @@ label.f>*{color:var(--chalk);font-weight:400;font-size:16px}
 .verdict{font-family:var(--display);font-weight:800;font-size:24px;text-transform:uppercase}
 .verdict em{font-style:normal;color:var(--ball)}
 
-/* Navegación */
+/* Navegación: tres destinos con ícono y nombre; la acción principal es un botón flotante aparte */
 nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--court-deep);border-top:2px solid var(--line);z-index:5}
-nav.tabs .wrap{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding-top:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
-nav.tabs a{color:var(--muted);text-decoration:none;text-align:center;font-size:12.5px;font-weight:600;padding:10px 2px;border-radius:10px;min-height:44px;display:grid;place-items:center}
-nav.tabs a[aria-current=page]{color:var(--chalk);background:var(--panel)}
-nav.tabs a.new{background:var(--ball);color:var(--ball-ink)}
+nav.tabs .wrap{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding-top:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))}
+nav.tabs a{color:var(--muted);text-decoration:none;font-size:12.5px;font-weight:600;padding:6px 2px;border-radius:12px;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+nav.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav.tabs a[aria-current=page]{color:var(--ball);background:var(--panel)}
+.fab{position:fixed;z-index:6;right:max(16px,calc(50% - 344px));bottom:calc(80px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:8px;background:var(--ball);color:var(--ball-ink);text-decoration:none;font-weight:600;border-radius:999px;padding:0 20px;height:56px;box-shadow:0 8px 22px rgba(0,0,0,.4)}
+.fab b{font-size:26px;line-height:1}
+.fab[hidden]{display:none}
+body.has-fab{padding-bottom:164px}
+body.has-fab #toast{bottom:152px}
 #toast{position:fixed;left:50%;bottom:104px;transform:translateX(-50%);background:var(--chalk);color:#0b1b3d;padding:10px 16px;border-radius:999px;font-weight:600;font-size:14px;z-index:9;max-width:calc(100% - 32px);text-align:center}
 #toast[hidden]{display:none}
 @media (max-width:420px){
@@ -170,6 +175,42 @@ nav.tabs a.new{background:var(--ball);color:var(--ball-ink)}
   .step{grid-template-columns:38px 1fr 38px}
   th,td{padding:10px 7px}
 }
+/* Inicio */
+.month{font-family:var(--body);font-size:13px;font-weight:600;letter-spacing:.08em;color:var(--muted);margin:6px 0 -4px}
+.res{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:7px;font-weight:700;font-size:13px;color:#0b1b3d;flex:none}
+.res.g{background:var(--win)}.res.e{background:var(--muted)}.res.p{background:var(--loss)}
+.strip{display:flex;align-items:center;gap:10px;border:2px solid var(--ball);border-radius:var(--r);padding:8px 8px 8px 12px;font-size:13.5px}
+.strip .btn{min-height:40px;padding:4px 12px;font-size:14px}
+details.fold>summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+details.fold>div{display:flex;flex-direction:column;gap:12px;padding-top:8px}
+/* Marcador de un toque */
+.setbox{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:10px}
+.setbox .hd{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+.nums{display:grid;grid-template-columns:repeat(8,1fr);gap:3px}
+.nums button{border:0;background:var(--court-deep);border-radius:8px;min-height:44px;padding:0;font-family:var(--display);font-weight:800;font-size:22px}
+.nums button[aria-pressed=true]{background:var(--ball);color:var(--ball-ink)}
+/* Sensación */
+.feel{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.feel button{border:2px solid var(--line);background:var(--court-deep);border-radius:10px;min-height:58px;padding:4px 0;font-size:11.5px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.feel button b{font-family:var(--display);font-size:22px;line-height:1.1}
+.feel button[aria-pressed=true]{background:var(--ball);border-color:var(--ball);color:var(--ball-ink)}
+/* Selector de sección y gráficos */
+.seg{display:flex;gap:4px;background:var(--court-deep);border-radius:12px;padding:4px}
+.seg button{flex:1 1 auto;border:0;background:transparent;border-radius:9px;min-height:44px;padding:0 6px;font-size:13.5px;font-weight:600;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--panel-2);color:var(--chalk)}
+.chart svg{display:block;width:100%;height:auto;touch-action:pan-y}
+.chart text{fill:var(--muted);font-size:11px;font-family:var(--body)}
+.readout{font-size:13.5px;color:var(--muted);min-height:20px}
+.readout b{color:var(--chalk)}
+.legend{display:flex;gap:14px;font-size:13px;color:var(--muted)}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:3px}
+.rank{background:var(--panel);border-radius:var(--r);border:0;text-align:left;padding:12px 14px;display:flex;flex-direction:column;gap:8px;width:100%}
+.rank .line{display:flex;align-items:center;gap:10px}
+.rank .pct{font-size:28px}
+.hbar{display:grid;grid-template-columns:minmax(70px,1fr) 3fr auto;gap:8px;align-items:center;font-size:14px}
+.hbar .bar i{border-radius:0 4px 4px 0}
+.chart table td,.chart table th{padding:6px 8px;font-size:13px}
 @media (prefers-reduced-motion:no-preference){.btn,.chip,.slot{transition:background-color .12s,border-color .12s}}
 /* Cuentas, calificaciones y enlaces */
 .userchip{display:flex;align-items:center;gap:8px;color:var(--chalk);text-decoration:none;font-weight:600;font-size:14px;flex:none}
@@ -199,12 +240,11 @@ a.cardlink:hover .card{background:var(--panel-2)}
   <div id="who"></div>
 </div></header>
 <main class="wrap" id="app"></main>
+<a class="fab" id="fab" href="#nuevo" hidden><b aria-hidden="true">+</b> Partido</a>
 <nav class="tabs" aria-label="Secciones"><div class="wrap">
-  <a href="#inicio" data-v="inicio">Inicio</a>
-  <a href="#partidos" data-v="partidos">Partidos</a>
-  <a href="#nuevo" data-v="nuevo" class="new">+ Partido</a>
-  <a href="#estadisticas" data-v="estadisticas">Estadísticas</a>
-  <a href="#perfil" data-v="perfil">Perfil</a>
+  <a href="#inicio" data-v="inicio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Partidos</a>
+  <a href="#estadisticas" data-v="estadisticas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>Estadísticas</a>
+  <a href="#perfil" data-v="perfil"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg>Perfil</a>
 </div></nav>
 <div id="toast" role="status" hidden></div>
 
@@ -258,6 +298,7 @@ const state = { user: null, authReady: false, matches: {}, users: {}, got: false
   confirmDel: null, h2h: ["", ""], joinTried: {}, joinFail: {}, voteDrafts: {}, editVote: {} };
 const me = () => state.user ? state.user.uid : null;
 
+function cleanFeel(f){ const o = {}; if (f && typeof f === "object") for (const k in f) { const n = Math.round(+f[k]); if (n >= 1 && n <= 5) o[k] = n; } return o; }
 function normMatch(d){
   const side = x => { const a = (Array.isArray(x) ? x : []).slice(0, 2).map(v => typeof v === "string" && v ? v : null); while (a.length < 2) a.push(null); return a; };
   const votes = {};
@@ -271,7 +312,7 @@ function normMatch(d){
     date: typeof d?.date === "string" ? d.date : "", place: String(d?.place ?? ""),
     teams: { a: side(d?.teams?.a), b: side(d?.teams?.b) },
     sets: (Array.isArray(d?.sets) ? d.sets : []).slice(0, 5).map(s => ({ a: Math.max(0, Math.min(99, +s?.a || 0)), b: Math.max(0, Math.min(99, +s?.b || 0)) })),
-    status: d?.status === "played" ? "played" : "open", votes, createdAt: +d?.createdAt || 0,
+    status: d?.status === "played" ? "played" : "open", votes, feel: cleanFeel(d?.feel), createdAt: +d?.createdAt || 0,
     // Partidos antiguos: solo se sabe cuántos sets ganó cada pareja, y el MVP y la jugada ya venían decididos.
     setScore: d?.setScore && typeof d.setScore === "object" ? { a: Math.max(0, Math.min(9, +d.setScore.a || 0)), b: Math.max(0, Math.min(9, +d.setScore.b || 0)) } : null,
     winner: d?.winner === "a" || d?.winner === "b" ? d.winner : null,
@@ -317,7 +358,7 @@ const demoApi = {
   async getUser(uid){ return this.people[uid] ? { name: this.people[uid] } : null; },
   async saveUser(uid, d){ this.people[uid] = d.name; },
   createMatch(data){ const id = "demo" + String(++this.n).padStart(4, "0"); this.store[id] = JSON.parse(JSON.stringify(data)); this.emit(); return id; },
-  updateMatch(id, patch){ const m = this.store[id]; if (!m) return; for (const k in patch) { const v = JSON.parse(JSON.stringify(patch[k])); if (k.startsWith("votes.")) (m.votes = m.votes || {})[k.slice(6)] = v; else m[k] = v; } this.emit(); },
+  updateMatch(id, patch){ const m = this.store[id]; if (!m) return; for (const k in patch) { const v = JSON.parse(JSON.stringify(patch[k])); if (k.startsWith("votes.")) (m.votes = m.votes || {})[k.slice(6)] = v; else if (k.startsWith("feel.")) (m.feel = m.feel || {})[k.slice(5)] = v; else m[k] = v; } this.emit(); },
   async joinMatch(id, uid){ const m = this.store[id]; if (!m) throw { code: "not-found" }; if (!m.members.includes(uid)) m.members.push(uid); this.emit(); },
   deleteMatch(id){ delete this.store[id]; this.emit(); }
 };
@@ -354,7 +395,7 @@ function loadNames(){
 function patchMatch(id, patch){
   const m = state.matches[id]; if (!m) return;
   const next = Object.assign({}, m);
-  for (const k in patch) { if (k.startsWith("votes.")) next.votes = Object.assign({}, m.votes, { [k.slice(6)]: patch[k] }); else next[k] = patch[k]; }
+  for (const k in patch) { if (k.startsWith("votes.")) next.votes = Object.assign({}, m.votes, { [k.slice(6)]: patch[k] }); else if (k.startsWith("feel.")) next.feel = Object.assign({}, m.feel, { [k.slice(5)]: patch[k] }); else next[k] = patch[k]; }
   state.matches[id] = normMatch(next); api.updateMatch(id, patch); render();
 }
 
@@ -436,10 +477,21 @@ function selfVsOthers(){
   const u = me(), o = { self: 0, selfN: 0, others: 0, othersN: 0 };
   for (const m of sortedMatches(false, "played")) for (const [who, v] of Object.entries(m.votes)) {
     if (!v.stars[u]) continue;
-    if (who === u) { o.self += v.stars[u]; o.selfN++; } else { o.others += v.stars[u]; o.othersN++; }
+    if (who !== u) { o.others += v.stars[u]; o.othersN++; }
   }
+  for (const m of sortedMatches(false, "played")) { const f = feeling(m, u); if (f) { o.self += f; o.selfN++; } }
   return o;
 }
+// Cómo sintió cada uno que jugó (1 a 5). Si solo se puso nota al calificar, esa vale.
+function feeling(m, u){ return m.feel[u] || (m.votes[u] && m.votes[u].stars[u]) || null; }
+const FEEL = ["Muy mal", "Mal", "Normal", "Bien", "Muy bien"];
+function feelPicker(val, onPick){
+  return h("div", { class: "feel", role: "group", "aria-label": "Cómo sentiste que jugaste" }, FEEL.map((t, i) =>
+    h("button", { type: "button", "aria-pressed": String(val === i + 1), onclick: () => onPick(i + 1) }, h("b", null, i + 1), t)));
+}
+function setFeel(id, n){ patchMatch(id, { ["feel." + me()]: n }); toast("Guardado: jugaste " + FEEL[n - 1].toLowerCase() + "."); }
+function myResult(m, k){ const side = m.teams.a.includes(k) ? "a" : m.teams.b.includes(k) ? "b" : null; if (!side) return null; const w = result(m).w; return w === null ? "e" : w === side ? "g" : "p"; }
+const RES = { g: ["G", "Ganado"], e: ["E", "Empate"], p: ["P", "Perdido"] };
 const fmtAvg = n => n == null ? "—" : n.toFixed(1).replace(".", ",");
 
 /* ---------- piezas de interfaz ---------- */
@@ -460,8 +512,10 @@ function statusPill(m){
   const mv = mvpOf(m).ids; return mv.length ? h("span", { class: "pill mvp" }, "MVP · " + mv.map(pname).join(" y ")) : null;
 }
 function matchLink(m){
+  const r = m.status === "played" ? myResult(m, me()) : null, f = m.status === "played" ? feeling(m, me()) : null;
   return h("a", { class: "cardlink", href: "#p-" + m.id }, h("article", { class: "card" },
-    h("div", { class: "meta" }, h("span", null, metaLine(m)), h("span", { class: "grow" }), statusPill(m)), board(m, false)));
+    h("div", { class: "meta" }, r ? h("span", { class: "res " + r, title: RES[r][1], "aria-label": RES[r][1] }, RES[r][0]) : null, h("span", null, metaLine(m)), h("span", { class: "grow" }), statusPill(m)),
+    board(m, false), f ? h("div", { class: "meta" }, "Te sentiste: " + FEEL[f - 1].toLowerCase()) : null));
 }
 function formDots(form){ return h("span", { class: "form", title: "Últimos partidos" }, form.slice(-5).map(f => h("b", { class: f }))); }
 function stars(val, onPick, name){
@@ -483,29 +537,24 @@ function viewSignIn(joining){
           : e && e.code === "auth/popup-closed-by-user" ? "Cerraste la ventana antes de entrar." : "No se pudo entrar con Google. Si abriste el enlace dentro de WhatsApp o Instagram, ábrelo en Chrome o Safari."); }
       } }, "Entrar con Google"))))];
 }
+// Una sola lista: primero lo que te toca hacer y después el historial por mes (como la actividad de las apps de partidos).
 function viewHome(){
-  const played = sortedMatches(true, "played"), open = sortedMatches(true, "open"), pend = played.filter(pendingFor), last = played[0];
-  const s = allStats()[me()];
+  const played = sortedMatches(true, "played"), open = sortedMatches(true, "open"), pend = played.filter(pendingFor);
+  const rest = played.filter(m => !pendingFor(m)), months = [];
+  for (const m of rest) {
+    const key = m.date.slice(0, 7), last = months[months.length - 1];
+    if (last && last.key === key) last.ms.push(m); else months.push({ key, ms: [m] });
+  }
   return [
-    pend.length ? h("section", null, h("div", { class: "sec-head" }, h("h2", null, "Por calificar"), h("span", { class: "aside" }, pend.length + (pend.length === 1 ? " partido" : " partidos"))), pend.map(matchLink)) : null,
+    claimCard(),
     open.length ? h("section", null, h("div", { class: "sec-head" }, h("h2", null, "En curso")), open.map(matchLink)) : null,
-    h("section", null,
-      h("div", { class: "sec-head" }, h("h2", null, "Último partido"), last ? h("span", { class: "aside" }, metaLine(last)) : null),
-      last ? h("a", { class: "cardlink", href: "#p-" + last.id }, h("div", { class: "card" }, board(last, true), h("div", { class: "row" }, statusPill(last))))
-        : note("Todavía no terminas ningún partido. Crea uno, comparte el enlace con los demás y anoten el marcador al final."),
-      h("div", null, h("a", { class: "btn primary", href: "#nuevo", style: "display:inline-flex;align-items:center;text-decoration:none" }, "Crear partido"))),
-    s ? h("section", null,
-      h("div", { class: "sec-head" }, h("h2", null, "Tu resumen")),
-      h("div", { class: "grid2" }, [[s.pj, "Partidos jugados"], [s.pct + "%", "Victorias (" + s.g + " de " + s.pj + ")"], [s.mvp, "Veces MVP"], [fmtAvg(s.avg), "Nota promedio"]]
-        .map(([n, l]) => h("div", { class: "stat", style: "background:var(--panel)" }, h("div", { class: "n" }, n), h("div", { class: "l" }, l))))) : null
+    pend.length ? h("section", null, h("div", { class: "sec-head" }, h("h2", null, "Por calificar"), h("span", { class: "aside" }, String(pend.length))), pend.map(matchLink)) : null,
+    rest.length ? h("section", null, h("div", { class: "sec-head" }, h("h2", null, "Historial"), h("span", { class: "aside" }, rest.length + (rest.length === 1 ? " partido" : " partidos"))),
+      months.map(g => [h("h3", { class: "month" }, monthName(g.key)), g.ms.map(matchLink)])) : null,
+    !played.length && !open.length ? h("section", null, note("Todavía no hay partidos. Toca “+ Partido” para crear el primero e invita a los demás con el enlace.")) : null
   ];
 }
-function viewMatches(){
-  const ms = sortedMatches(true);
-  return [h("section", null,
-    h("div", { class: "sec-head" }, h("h2", null, "Tus partidos"), h("span", { class: "aside" }, ms.length + " en total")),
-    ms.length ? ms.map(matchLink) : note("Aquí aparece el historial de los partidos en los que participaste."))];
-}
+function monthName(key){ const [y, mo] = key.split("-").map(Number); return y ? new Date(y, mo - 1, 1).toLocaleDateString("es-CL", { month: "long", year: "numeric" }) : "Sin fecha"; }
 function viewNew(){
   const places = [...new Set(Object.values(state.matches).map(m => m.place).filter(Boolean))];
   return [h("section", null,
@@ -567,19 +616,18 @@ function teamsCard(id, m){
 function scoreCard(id, m){
   const sets = (m.sets.length ? m.sets : [{ a: 0, b: 0 }]).map(s => ({ a: s.a, b: s.b }));
   const put = () => patchMatch(id, { sets });
-  const stepper = (i, side, lbl) => h("div", { class: "step" },
-    h("button", { type: "button", "aria-label": "Restar un game, " + lbl, onclick: () => { sets[i][side] = Math.max(0, sets[i][side] - 1); put(); } }, "−"),
-    h("output", { "aria-label": lbl }, sets[i][side]),
-    h("button", { type: "button", "aria-label": "Sumar un game, " + lbl, onclick: () => { sets[i][side] = Math.min(7, sets[i][side] + 1); put(); } }, "+"));
+  const team = side => m.teams[side].filter(Boolean).map(pname).join(" / ") || (side === "a" ? "Pareja 1" : "Pareja 2");
+  const nums = (i, side) => h("div", null, h("div", { class: "small", style: "margin-bottom:4px" }, team(side)),
+    h("div", { class: "nums", role: "group", "aria-label": "Games de " + team(side) + ", set " + (i + 1) }, [0, 1, 2, 3, 4, 5, 6, 7].map(n =>
+      h("button", { type: "button", "aria-pressed": String(sets[i][side] === n), onclick: () => { sets[i][side] = n; put(); } }, n))));
   const playedSets = sets.filter(s => s.a + s.b > 0), r = result({ sets: playedSets });
-  const verdict = !playedSets.length ? "Marca los games de cada set"
-    : r.w ? [h("em", null, m.teams[r.w].filter(Boolean).map(pname).join(" / ") || (r.w === "a" ? "Pareja 1" : "Pareja 2")), " gana " + Math.max(r.sa, r.sb) + "–" + Math.min(r.sa, r.sb)] : "Empate por ahora";
+  const verdict = !playedSets.length ? "Toca los games de cada pareja"
+    : r.w ? [h("em", null, team(r.w)), " gana " + Math.max(r.sa, r.sb) + "–" + Math.min(r.sa, r.sb)] : "Empate por ahora";
   return h("div", { class: "card" },
     h("h3", { style: "font-size:20px" }, "Marcador"),
-    h("div", { class: "cols" }, h("span"), h("span", null, "Pareja 1"), h("span", null, "Pareja 2"), h("span")),
-    sets.map((s, i) => h("div", { class: "setrow" }, h("span", { class: "lbl" }, "Set " + (i + 1)), stepper(i, "a", "Pareja 1, set " + (i + 1)), stepper(i, "b", "Pareja 2, set " + (i + 1)),
-      sets.length > 1 ? h("button", { class: "x", type: "button", "aria-label": "Quitar set " + (i + 1), onclick: () => { sets.splice(i, 1); put(); } }, "✕") : h("span"))),
-    h("div", { class: "row" }, sets.length < 5 ? h("button", { class: "btn sm", type: "button", onclick: () => { sets.push({ a: 0, b: 0 }); put(); } }, "Agregar set") : null,
+    sets.map((x, i) => h("div", { class: "setbox" }, h("div", { class: "hd" }, h("span", null, "Set " + (i + 1)),
+      sets.length > 1 ? h("button", { class: "x", type: "button", "aria-label": "Quitar set " + (i + 1), onclick: () => { sets.splice(i, 1); put(); } }, "✕") : null), nums(i, "a"), nums(i, "b"))),
+    h("div", { class: "row" }, sets.length < 5 ? h("button", { class: "btn sm", type: "button", onclick: () => { sets.push({ a: 0, b: 0 }); put(); } }, "+ Set") : null,
       h("span", { class: "verdict grow", style: "text-align:right" }, verdict)));
 }
 function voteCard(id, m){
@@ -590,16 +638,19 @@ function voteCard(id, m){
     h("h3", { style: "font-size:24px" }, "Tu calificación"),
     h("p", { class: "muted small", style: "margin:0" }, "Califica a los cuatro, incluido a ti. Los demás ven los resultados cuando también califiquen."),
     h("div", null, h("div", { class: "muted small", style: "margin-bottom:6px" }, "Nota del partido, de 1 a 5"),
-      ps.map(k => h("div", { class: "raterow" }, h("span", { class: "who" }, avatar(k), label(k)), stars(d.stars[k] || 0, n => { d.stars[k] = n; render(); }, pname(k))))),
+      ps.filter(k => k !== u).map(k => h("div", { class: "raterow" }, h("span", { class: "who" }, avatar(k), label(k)), stars(d.stars[k] || 0, n => { d.stars[k] = n; render(); }, pname(k))))),
+    h("div", null, h("div", { class: "muted small", style: "margin-bottom:6px" }, "¿Y tú, cómo sentiste que jugaste?"), feelPicker(d.stars[u] || m.feel[u] || 0, n => { d.stars[u] = n; render(); })),
     h("div", null, h("div", { class: "muted small", style: "margin-bottom:6px" }, "¿Quién fue el MVP?"), h("div", { class: "chips" }, ps.map(k => pick("mvp", k, true)))),
     h("label", { class: "f" }, "Jugada del partido (opcional)", h("textarea", { id: "v-play", maxlength: "300", placeholder: "Ej.: salida por la puerta y remate por tres", oninput: e => { d.play = e.target.value; } }, d.play)),
     h("div", null, h("div", { class: "muted small", style: "margin-bottom:6px" }, "¿Quién la hizo?"), h("div", { class: "chips" }, ps.map(k => pick("playBy", k, false)))),
     h("div", { class: "row" }, h("button", { class: "btn primary", type: "button", onclick: () => {
-      if (ps.some(k => !d.stars[k])) return toast("Falta la nota de alguien: califica a los cuatro.");
+      if (!d.stars[u] && m.feel[u]) d.stars[u] = m.feel[u];
+      if (!d.stars[u]) return toast("Falta marcar cómo sentiste que jugaste.");
+      if (ps.some(k => !d.stars[k])) return toast("Falta la nota de alguien: califica a los demás.");
       if (!d.mvp) return toast("Falta elegir al MVP.");
       const play = d.play.trim(), stars = {}; ps.forEach(k => { stars[k] = d.stars[k]; });
       delete state.voteDrafts[id]; state.editVote[id] = false;
-      patchMatch(id, { ["votes." + u]: { mvp: d.mvp, stars, play, playBy: play ? d.playBy : null, at: Date.now() } }); toast("Calificación guardada.");
+      patchMatch(id, { ["votes." + u]: { mvp: d.mvp, stars, play, playBy: play ? d.playBy : null, at: Date.now() }, ["feel." + u]: stars[u] }); toast("Calificación guardada.");
     } }, "Guardar calificación")));
 }
 function resultsCard(m){
@@ -628,7 +679,9 @@ function viewMatch(id){
        h("button", { class: "btn sm", type: "button", onclick: () => { state.confirmDel = null; render(); } }, "Cancelar")]
     : h("button", { class: "btn sm danger", type: "button", onclick: () => { state.confirmDel = id; render(); } }, "Eliminar partido")) : null;
   if (m.status === "open") {
-    return [h("section", null, head, inviteCard(id), teamsCard(id, m), scoreCard(id, m),
+    const full = players(m).length === 4;
+    return [h("section", null, head, full ? null : inviteCard(id), teamsCard(id, m), scoreCard(id, m),
+      full ? h("details", { class: "card fold" }, h("summary", null, "Enlace de invitación"), inviteCard(id)) : null,
       h("div", { class: "row" }, h("button", { class: "btn primary", type: "button", onclick: () => {
         const sets = m.sets.filter(s => s.a + s.b > 0);
         if (players(m).length < 4) return toast("Faltan jugadores: completa las dos parejas.");
@@ -636,8 +689,10 @@ function viewMatch(id){
         patchMatch(id, { sets, status: "played" }); window.scrollTo(0, 0);
       } }, "Terminar partido"), del))];
   }
+  const feelCard = players(m).includes(u) ? h("div", { class: "card" }, h("h3", { style: "font-size:20px" }, "¿Cómo sentiste que jugaste?"),
+    feelPicker(feeling(m, u), n => setFeel(id, n)), h("p", { class: "muted small", style: "margin:0" }, "Lo ves en Estadísticas, en tu evolución.")) : null;
   if (m.legacy) {
-    return [h("section", null, head,
+    return [h("section", null, head, feelCard,
       h("div", { class: "card" }, board(m, true), h("p", { class: "muted small", style: "margin:0" }, "Marcador en sets ganados." + (m.notes ? " " + m.notes : ""))),
       h("div", { class: "card" },
         h("div", { class: "row" }, m.legacy.mvp ? h("span", { class: "pill mvp" }, "MVP · " + pname(m.legacy.mvp)) : h("span", { class: "pill" }, "Sin MVP")),
@@ -648,43 +703,142 @@ function viewMatch(id){
   const inMatch = players(m).includes(u), voted = !!m.votes[u], editing = state.editVote[id];
   return [h("section", null, head, h("div", { class: "card" }, board(m, true)),
     inMatch && (!voted || editing) ? voteCard(id, m) : null,
+    voted && !editing ? feelCard : null,
     inMatch && !voted ? null : resultsCard(m),
     h("div", { class: "row" },
       inMatch && voted && !editing ? h("button", { class: "btn sm", type: "button", onclick: () => { state.editVote[id] = true; render(); } }, "Cambiar mi calificación") : null,
       h("button", { class: "btn sm", type: "button", onclick: () => patchMatch(id, { status: "open" }) }, "Corregir marcador o parejas"), del))];
 }
+/* ---------- gráficos ---------- */
+function sv(tag, attrs, ...kids){
+  const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  e.append(...kids.flat(Infinity).filter(x => x != null)); return e;
+}
+const shortDate = d => { const [y, mo, day] = d.split("-").map(Number); return y ? new Date(y, mo - 1, day).toLocaleDateString("es-CL", { day: "numeric", month: "short" }) : ""; };
+// Línea de una sola serie, un eje, con lectura al tocar y tabla.
+function lineChart(title, pts, o){
+  if (!pts.length) return null;
+  const W = 340, H = 150, L = 30, R = 14, T = 12, B = 22, fmt = o.fmt || (v => String(v));
+  let lo = o.min != null ? o.min : Math.min(0, ...pts.map(q => q.v)), hi = o.max != null ? o.max : Math.max(1, ...pts.map(q => q.v));
+  if (hi === lo) hi = lo + 1;
+  const x = i => pts.length === 1 ? (L + W - R) / 2 : L + (W - L - R) * i / (pts.length - 1), y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+  const ticks = o.ticks || [...new Set([lo, Math.round((lo + hi) / 2), hi, ...(lo < 0 && hi > 0 ? [0] : [])])];
+  const out = h("div", { class: "readout", "aria-live": "polite" });
+  const cross = sv("line", { y1: T, y2: H - B, stroke: "#adc0e2", "stroke-width": 1, opacity: 0 });
+  const dot = sv("circle", { r: 6, fill: "#dcf442", stroke: "#18408a", "stroke-width": 2 });
+  const show = (i, hover) => { const q = pts[i]; dot.setAttribute("cx", x(i)); dot.setAttribute("cy", y(q.v)); cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.setAttribute("opacity", hover ? .6 : 0);
+    out.replaceChildren(h("b", null, fmt(q.v)), " · " + shortDate(q.date) + (q.info ? " · " + q.info : "")); };
+  const pick = e => { const b = svg.getBoundingClientRect(), px = (e.clientX - b.left) * W / b.width;
+    show(Math.max(0, Math.min(pts.length - 1, Math.round((px - L) / ((W - L - R) / Math.max(1, pts.length - 1))))), true); };
+  const svg = sv("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": title },
+    ticks.map(t => [sv("line", { x1: L, x2: W - R, y1: y(t), y2: y(t), stroke: "rgba(255,255,255,.14)", "stroke-width": 1 }), sv("text", { x: L - 6, y: y(t) + 4, "text-anchor": "end" }, String(t))]),
+    sv("text", { x: L, y: H - 5 }, shortDate(pts[0].date)), pts.length > 1 ? sv("text", { x: W - R, y: H - 5, "text-anchor": "end" }, shortDate(pts[pts.length - 1].date)) : null,
+    cross,
+    sv("polyline", { points: pts.map((q, i) => x(i) + "," + y(q.v)).join(" "), fill: "none", stroke: "#dcf442", "stroke-width": 2, "stroke-linejoin": "round" }),
+    pts.length <= 12 ? pts.map((q, i) => sv("circle", { cx: x(i), cy: y(q.v), r: 4, fill: "#dcf442" })) : null, dot);
+  svg.addEventListener("pointermove", pick); svg.addEventListener("pointerdown", pick);
+  show(pts.length - 1, false);
+  return h("div", { class: "card chart" }, h("h3", { style: "font-size:20px" }, title), o.hint ? h("p", { class: "muted small", style: "margin:0" }, o.hint) : null, svg, out,
+    tableFold(["Fecha", "Valor"], pts.map(q => [shortDate(q.date), fmt(q.v)])));
+}
+function tableFold(head, rows){
+  return h("details", { class: "fold" }, h("summary", { class: "small muted" }, "Ver tabla"), h("div", { class: "tablewrap", style: "background:var(--court-deep)" },
+    h("table", null, h("thead", null, h("tr", null, head.map(t => h("th", null, t)))), h("tbody", null, rows.map(r => h("tr", null, r.map(c => h("td", null, c))))))));
+}
+// Barras apiladas G/E/P por mes.
+function monthChart(ms, k){
+  const by = {}; for (const m of ms) { const key = m.date.slice(0, 7); (by[key] = by[key] || { g: 0, e: 0, p: 0 })[myResult(m, k)]++; }
+  const keys = Object.keys(by).sort().slice(-12); if (!keys.length) return null;
+  const W = 340, H = 140, L = 22, B = 20, T = 8, max = Math.max(...keys.map(q => by[q].g + by[q].e + by[q].p)), slot = (W - L) / keys.length, bw = Math.min(22, slot - 6);
+  const unit = (H - T - B) / max, color = { g: "#86e6ad", e: "#adc0e2", p: "#ffa392" };
+  const short = q => { const [y, mo] = q.split("-").map(Number); return new Date(y, mo - 1, 1).toLocaleDateString("es-CL", { month: "short" }).replace(".", ""); };
+  const out = h("div", { class: "readout", "aria-live": "polite" });
+  const show = q => out.replaceChildren(h("b", null, monthName(q)), " · " + by[q].g + " ganados, " + by[q].e + " empates, " + by[q].p + " perdidos");
+  const svg = sv("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Resultados por mes" },
+    [0, max].map(t => [sv("line", { x1: L, x2: W, y1: H - B - t * unit, y2: H - B - t * unit, stroke: "rgba(255,255,255,.14)" }), sv("text", { x: L - 6, y: H - B - t * unit + 4, "text-anchor": "end" }, String(t))]),
+    keys.map((q, i) => {
+      const cx = L + slot * i + slot / 2; let base = H - B;
+      const g = sv("g", {}, sv("rect", { x: cx - slot / 2, y: T, width: slot, height: H - T - B, fill: "transparent" }),
+        ["g", "e", "p"].map(t => { const n = by[q][t]; if (!n) return null; const hh = n * unit; base -= hh; return sv("rect", { x: cx - bw / 2, y: base + 1, width: bw, height: Math.max(1, hh - 2), rx: 3, fill: color[t] }); }),
+        sv("text", { x: cx, y: H - 5, "text-anchor": "middle" }, short(q)));
+      g.addEventListener("pointerenter", () => show(q)); g.addEventListener("pointerdown", () => show(q)); return g;
+    }));
+  show(keys[keys.length - 1]);
+  return h("div", { class: "card chart" }, h("h3", { style: "font-size:20px" }, "Resultados por mes"),
+    h("div", { class: "legend" }, ["g", "e", "p"].map(t => h("span", null, h("i", { style: "background:" + color[t] }), RES[t][1]))), svg, out,
+    tableFold(["Mes", "G", "E", "P"], keys.map(q => [monthName(q), by[q].g, by[q].e, by[q].p])));
+}
+function hbar(name, pct, text){ return h("div", { class: "hbar" }, h("span", null, name), h("div", { class: "bar" }, h("i", { style: "width:" + Math.max(0, Math.min(100, pct)) + "%" })), h("span", null, text)); }
+function evolution(k){
+  const ms = sortedMatches(false, "played").filter(m => players(m).includes(k)), mine = k === me();
+  let g = 0, sets = 0, games = 0, mvp = 0, plays = 0;
+  const win = [], bal = [], gm = [], mv = [], pl = [], others = [], feel = [];
+  ms.forEach((m, i) => {
+    const r = result(m), side = m.teams.a.includes(k) ? "a" : "b", res = myResult(m, k), info = RES[res][1].toLowerCase(), q = v => ({ v, date: m.date, info });
+    if (res === "g") g++; win.push(q(Math.round(100 * g / (i + 1))));
+    sets += side === "a" ? r.sa - r.sb : r.sb - r.sa; bal.push(q(sets));
+    if (m.sets.length) { games += side === "a" ? r.ga - r.gb : r.gb - r.ga; gm.push(q(games)); }
+    if (mvpOf(m).ids.includes(k)) mvp++; mv.push(q(mvp));
+    plays += (m.legacy && m.legacy.play && m.legacy.playBy === k ? 1 : 0) + Object.values(m.votes).filter(v => v.play && v.playBy === k).length; pl.push(q(plays));
+    // La nota de los demás se muestra solo cuando tú ya calificaste ese partido.
+    const got = Object.entries(m.votes).filter(([who, v]) => who !== k && v.stars[k]).map(([, v]) => v.stars[k]);
+    if (got.length && !pendingFor(m)) others.push(q(got.reduce((a, b) => a + b, 0) / got.length));
+    const f = mine ? feeling(m, k) : null; if (f) feel.push(q(f));
+  });
+  const without = mine ? ms.filter(m => !feeling(m, k)).reverse() : [], next = without[0];
+  const byRes = ["g", "e", "p"].map(t => { const v = mine ? ms.filter(m => myResult(m, k) === t).map(m => feeling(m, k)).filter(Boolean) : []; return [t, v.length ? v.reduce((a, b) => a + b, 0) / v.length : null, v.length]; }).filter(x => x[2]);
+  return [
+    next ? h("div", { class: "card install" }, h("h3", { style: "font-size:20px" }, "¿Cómo jugaste?"),
+      h("p", { class: "muted small", style: "margin:0" }, metaLine(next) + " · " + RES[myResult(next, k)][1].toLowerCase() + " · " + (without.length === 1 ? "es el último que falta" : "faltan " + without.length + " partidos")),
+      board(next, false), feelPicker(0, n => setFeel(next.id, n))) : null,
+    !ms.length ? note("Los gráficos aparecen cuando haya partidos terminados.") : null,
+    mine ? (lineChart("Cómo te sentiste", feel, { min: 1, max: 5, ticks: [1, 3, 5], fmt: v => FEEL[v - 1], hint: "De 1 (muy mal) a 5 (muy bien). Solo ves el tuyo." })) : null,
+    byRes.length ? h("div", { class: "card" }, h("h3", { style: "font-size:20px" }, "Sensación según resultado"), byRes.map(([t, v]) => hbar(RES[t][1], v * 20, fmtAvg(v) + " de 5"))) : null,
+    lineChart("Victorias acumuladas", win, { min: 0, max: 100, ticks: [0, 50, 100], fmt: v => v + "%", hint: "Porcentaje de partidos ganados hasta cada fecha." }),
+    monthChart(ms, k),
+    lineChart("Balance de sets", bal, { fmt: v => (v > 0 ? "+" : "") + v, hint: "Sets ganados menos perdidos, acumulado." }),
+    gm.length ? lineChart("Balance de games", gm, { fmt: v => (v > 0 ? "+" : "") + v, hint: "Solo partidos anotados en la app." }) : null,
+    mvp ? lineChart("Veces MVP", mv, { min: 0 }) : null,
+    plays ? lineChart("Jugadas del partido", pl, { min: 0 }) : null,
+    others.length ? lineChart("Nota que te ponen los demás".replace("te", mine ? "te" : "le"), others, { min: 1, max: 5, ticks: [1, 3, 5], fmt: fmtAvg }) : null
+  ];
+}
+const STAT_TABS = [["evo", "Evolución"], ["rank", "Ranking"], ["pairs", "Parejas"], ["h2h", "Cara a cara"]];
 function viewStats(){
   const st = allStats(), order = ranking(st), pairs = pairStats(), ids = order.map(s => s.id);
   if (!ids.length) return [h("section", null, h("div", { class: "sec-head" }, h("h2", null, "Estadísticas")), note("Las estadísticas aparecen cuando termines tu primer partido."))];
-  if (!ids.includes(state.h2h[0])) state.h2h[0] = ids.includes(me()) ? me() : ids[0];
-  if (!ids.includes(state.h2h[1]) || state.h2h[1] === state.h2h[0]) state.h2h[1] = ids.find(i => i !== state.h2h[0]) || "";
-  const [x, y] = state.h2h, hh = x && y ? headToHead(x, y) : null;
-  const sel = i => h("select", { id: "h2h-" + i, "aria-label": "Jugador " + (i + 1), onchange: e => { state.h2h[i] = e.target.value; if (state.h2h[0] === state.h2h[1]) state.h2h[1 - i] = ids.find(k => k !== e.target.value) || ""; render(); } },
-    ids.map(id => h("option", { value: id, selected: id === state.h2h[i] }, label(id))));
-  return [
-    h("section", null,
-      h("div", { class: "sec-head" }, h("h2", null, "Ranking"), h("span", { class: "aside" }, "Entre quienes jugaron contigo")),
-      h("div", { class: "tablewrap" }, h("table", null,
-        h("thead", null, h("tr", null, ["Jugador", "PJ", "G", "E", "P", "% vict.", "MVP", "Nota", "Racha"].map(t => h("th", null, t)))),
-        h("tbody", null, order.map((s, i) => h("tr", { class: i === 0 ? "lead" : "" },
-          h("td", null, h("span", { class: "who" }, h("span", { class: "pos" }, i + 1), avatar(s.id), label(s.id))),
-          h("td", null, s.pj), h("td", null, s.g), h("td", null, s.e), h("td", null, s.p), h("td", null, h("span", { class: "pct" }, s.pct + "%")),
-          h("td", null, s.mvp), h("td", null, fmtAvg(s.avg)), h("td", null, formDots(s.form)))))))),
-    h("section", null,
-      h("div", { class: "sec-head" }, h("h2", null, "Parejas")),
-      pairs.length ? h("div", { class: "tablewrap" }, h("table", null,
-        h("thead", null, h("tr", null, ["Pareja", "PJ", "G", "% vict."].map(t => h("th", null, t)))),
-        h("tbody", null, pairs.map((p, i) => h("tr", { class: i === 0 ? "lead" : "" },
-          h("td", null, h("span", { class: "who" }, avatar(p.ids[0]), avatar(p.ids[1]), pname(p.ids[0]) + " / " + pname(p.ids[1]))),
-          h("td", null, p.pj), h("td", null, p.g), h("td", null, h("span", { class: "pct" }, p.pct + "%"))))))) : note("Todavía no hay parejas con partidos terminados.")),
-    ids.length >= 2 ? h("section", null,
-      h("div", { class: "sec-head" }, h("h2", null, "Cara a cara")),
-      h("div", { class: "card" },
-        h("div", { class: "row" }, h("div", { class: "grow" }, sel(0)), h("span", { class: "muted" }, "vs"), h("div", { class: "grow" }, sel(1))),
-        hh ? h("div", { class: "grid2" },
-          h("div", { class: "stat" }, h("div", { class: "n" }, hh.xWins + "–" + hh.yWins), h("div", { class: "l" }, "Como rivales, en " + hh.vsPj + (hh.vsPj === 1 ? " partido" : " partidos"))),
-          h("div", { class: "stat" }, h("div", { class: "n" }, hh.togetherG + " de " + hh.togetherPj), h("div", { class: "l" }, "Ganados jugando juntos"))) : null)) : null
-  ];
+  const tab = state.statTab || "evo";
+  const seg = h("div", { class: "seg", role: "group", "aria-label": "Qué ver" }, STAT_TABS.map(([k, t]) => h("button", { type: "button", "aria-pressed": String(k === tab), onclick: () => { state.statTab = k; render(); } }, t)));
+  let body;
+  if (tab === "evo") {
+    const who = ids.includes(state.who) ? state.who : ids.includes(me()) ? me() : ids[0];
+    body = [h("div", { class: "chips", role: "group", "aria-label": "Jugador" }, ids.map(k => h("button", { class: "chip", type: "button", "aria-pressed": String(k === who), onclick: () => { state.who = k; render(); } }, avatar(k), label(k)))), evolution(who)];
+  } else if (tab === "rank") {
+    body = [h("p", { class: "muted small", style: "margin:0" }, "Ordenado por % de victorias. Toca un jugador para ver más."),
+      order.map((x, i) => h("button", { class: "rank", type: "button", "aria-expanded": String(state.openRank === x.id), onclick: () => { state.openRank = state.openRank === x.id ? null : x.id; render(); } },
+        h("div", { class: "line" }, h("span", { class: "pos" }, i + 1), avatar(x.id), h("div", { class: "grow" }, h("b", null, label(x.id)), h("div", { class: "muted small" }, x.g + " G · " + x.e + " E · " + x.p + " P")), formDots(x.form), h("span", { class: "pct" }, x.pct + "%")),
+        h("div", { class: "bar" }, h("i", { style: "width:" + x.pct + "%" })),
+        state.openRank === x.id ? h("div", { class: "muted small" }, "MVP " + x.mvp + " · Jugadas " + x.plays + " · Sets " + x.sw + "–" + x.sl + " · Nota " + fmtAvg(x.avg)) : null))];
+  } else if (tab === "pairs") {
+    body = pairs.length ? h("div", { class: "card" }, h("p", { class: "muted small", style: "margin:0" }, "% de partidos ganados por cada pareja."), pairs.map(q => hbar(pname(q.ids[0]) + " / " + pname(q.ids[1]), q.pct, q.pct + "% (" + q.g + "/" + q.pj + ")"))) : note("Todavía no hay parejas con partidos terminados.");
+  } else {
+    if (!ids.includes(state.h2h[0])) state.h2h[0] = ids.includes(me()) ? me() : ids[0];
+    if (!ids.includes(state.h2h[1]) || state.h2h[1] === state.h2h[0]) state.h2h[1] = ids.find(i => i !== state.h2h[0]) || "";
+    const [a, b] = state.h2h, hh = a && b ? headToHead(a, b) : null;
+    const sel = i => h("select", { id: "h2h-" + i, "aria-label": "Jugador " + (i + 1), onchange: e => { state.h2h[i] = e.target.value; if (state.h2h[0] === state.h2h[1]) state.h2h[1 - i] = ids.find(k => k !== e.target.value) || ""; render(); } },
+      ids.map(k => h("option", { value: k, selected: k === state.h2h[i] }, label(k))));
+    // Balance entre los dos a lo largo del tiempo: sube cuando gana el primero.
+    let n = 0; const pts = [];
+    for (const m of sortedMatches(false, "played")) { const x = myResult(m, a), y = myResult(m, b); if (!x || !y || m.teams.a.includes(a) === m.teams.a.includes(b)) continue; n += x === "g" ? 1 : x === "p" ? -1 : 0; pts.push({ v: n, date: m.date, info: x === "g" ? "ganó " + pname(a) : x === "p" ? "ganó " + pname(b) : "empate" }); }
+    body = ids.length < 2 ? note("Hace falta al menos otro jugador.") : [h("div", { class: "card" },
+      h("div", { class: "row" }, h("div", { class: "grow" }, sel(0)), h("span", { class: "muted" }, "vs"), h("div", { class: "grow" }, sel(1))),
+      hh ? h("div", { class: "grid2" },
+        h("div", { class: "stat" }, h("div", { class: "n" }, hh.xWins + "–" + hh.yWins), h("div", { class: "l" }, "Como rivales, en " + hh.vsPj + (hh.vsPj === 1 ? " partido" : " partidos"))),
+        h("div", { class: "stat" }, h("div", { class: "n" }, hh.togetherG + " de " + hh.togetherPj), h("div", { class: "l" }, "Ganados jugando juntos"))) : null),
+      lineChart("Ventaja como rivales", pts, { fmt: v => (v > 0 ? "+" : "") + v, hint: "Sobre cero va ganando " + pname(a) + "; bajo cero, " + pname(b) + "." })];
+  }
+  return [h("section", null, h("div", { class: "sec-head" }, h("h2", null, "Estadísticas")), seg, body)];
 }
 function viewProfile(){
   const u = me(), s = allStats()[u], so = selfVsOthers();
@@ -702,7 +856,9 @@ function viewProfile(){
         h("button", { class: "btn danger", type: "button", onclick: () => api.signOut() }, "Cerrar sesión"))),
     s ? h("div", { class: "grid2" }, tiles.map(([n, l]) => h("div", { class: "stat", style: "background:var(--panel)" }, h("div", { class: "n" }, n), h("div", { class: "l" }, l))))
       : note("Tus números aparecen cuando termines tu primer partido."),
-    claimCard(), shareHistoryCard(), importCard(), installCard())];
+    h("details", { class: "card fold", open: state.oldOpen || !!IMP.data, ontoggle: e => { state.oldOpen = e.target.open; } },
+      h("summary", null, "Partidos antiguos: importar y compartir"), h("div", null, shareHistoryCard(), importCard())),
+    installCard())];
 }
 
 /* ---------- partidos antiguos: importar, compartir y reclamar tu nombre ---------- */
@@ -799,7 +955,7 @@ function viewHistoryJoin(ids){
     Promise.allSettled(ids.filter(id => !state.matches[id]).map(id => api.joinMatch(id, me()))).then(rs => {
       if (HJOIN.key !== key) return;
       HJOIN.failed = rs.filter(r => r.status === "rejected").length; HJOIN.done = true;
-      toast("Entraste a " + (ids.length - HJOIN.failed) + " partidos del historial."); location.hash = "#perfil";
+      toast("Entraste a " + (ids.length - HJOIN.failed) + " partidos del historial."); location.hash = "#inicio";
     });
   }
   return [h("section", null, note("Agregando " + ids.length + " partidos a tu historial…"))];
@@ -870,14 +1026,12 @@ let installHidden = false;
 function installBanner(){
   if (DEMO || standalone() || installHidden) return null;
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-  return h("div", { class: "card install" },
-    h("h3", { style: "font-size:22px" }, "Usa Pádel familiar como app"),
-    h("p", { class: "small", style: "margin:0" }, installEvt ? "Instálala: queda con su ícono en tu pantalla de inicio y se abre a pantalla completa, sin el navegador."
-      : ios ? "Estás en el navegador. Para tenerla como app, en Safari toca el botón Compartir y elige “Agregar a inicio”. Si ya la agregaste, ábrela desde su ícono."
-      : "Estás en el navegador. Para tenerla como app, abre el menú del navegador (⋮) y elige “Instalar app” o “Agregar a pantalla de inicio”. Si ya la instalaste, ábrela desde su ícono."),
-    h("div", { class: "row" },
-      installEvt ? h("button", { class: "btn primary", type: "button", onclick: async () => { const ev = installEvt; installEvt = null; try { await ev.prompt(); } catch (e) {} render(); } }, "Instalar") : null,
-      h("button", { class: "btn", type: "button", onclick: () => { installHidden = true; render(); } }, "Ahora no")));
+  return h("div", { class: "strip" },
+    h("span", { class: "grow" }, h("b", null, "Úsala como app. "), installEvt ? "Queda con su ícono en tu teléfono."
+      : ios ? "Safari: Compartir → “Agregar a inicio”. Si ya la tienes, ábrela desde su ícono."
+      : "Menú ⋮ → “Instalar app”. Si ya la tienes, ábrela desde su ícono."),
+    installEvt ? h("button", { class: "btn primary", type: "button", onclick: async () => { const ev = installEvt; installEvt = null; try { await ev.prompt(); } catch (e) {} render(); } }, "Instalar") : null,
+    h("button", { class: "btn", type: "button", "aria-label": "Ocultar aviso", onclick: () => { installHidden = true; render(); } }, "✕"));
 }
 
 /* ---------- render y rutas ---------- */
@@ -887,7 +1041,10 @@ function render(fromData){
   const r = route(), ae = document.activeElement;
   // No reconstruir mientras alguien escribe en un campo.
   if (fromData && ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && $("app").contains(ae)) return;
-  document.querySelectorAll("nav.tabs a").forEach(a => { if (a.dataset.v === r.v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  const tabOf = r.v === "partidos" || r.v === "partido" || r.v === "nuevo" || r.v === "historial" ? "inicio" : r.v;
+  const fab = !!state.user && state.got && (tabOf === "inicio" && r.v !== "partido" && r.v !== "nuevo" && r.v !== "historial");
+  $("fab").hidden = !fab; document.body.classList.toggle("has-fab", fab);
+  document.querySelectorAll("nav.tabs a").forEach(a => { if (a.dataset.v === tabOf) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   $("who").replaceChildren(...(state.user ? [h("a", { class: "userchip", href: "#perfil" }, avatar(me()), pname(me()))] : []));
   document.querySelector("nav.tabs").hidden = !state.user;
   let kids;
@@ -895,10 +1052,12 @@ function render(fromData){
   else if (!state.user) kids = viewSignIn(r.v === "partido" || r.v === "historial");
   else if (state.failed) kids = [h("section", null, note("No se pudo abrir tus partidos. Vuelve a cargar la página; si sigue igual, cierra sesión y entra de nuevo."))];
   else if (!state.got) kids = [h("section", null, note(state.slow ? "Todavía no se puede llegar a los datos. La página sigue intentando; revisa tu conexión." : "Cargando tus partidos…"))];
-  else kids = r.v === "historial" ? viewHistoryJoin(r.ids) : r.v === "partido" ? viewMatch(r.id) : r.v === "partidos" ? viewMatches() : r.v === "nuevo" ? viewNew() : r.v === "estadisticas" ? viewStats() : r.v === "perfil" ? viewProfile() : viewHome();
+  else kids = r.v === "historial" ? viewHistoryJoin(r.ids) : r.v === "partido" ? viewMatch(r.id) : r.v === "nuevo" ? viewNew() : r.v === "estadisticas" ? viewStats() : r.v === "perfil" ? viewProfile() : viewHome();
   if (state.authReady && r.v !== "perfil") kids.unshift(installBanner());
   $("app").replaceChildren(...kids.filter(Boolean));
 }
+// Tocar la pestaña donde ya estás vuelve arriba.
+document.querySelector("nav.tabs").addEventListener("click", e => { const a = e.target.closest("a"); if (a && a.getAttribute("href") === location.hash) window.scrollTo(0, 0); });
 addEventListener("hashchange", () => { state.confirmDel = null; render(); window.scrollTo(0, 0); });
 render();
 if ("serviceWorker" in navigator && !DEMO && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
