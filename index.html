@@ -336,7 +336,7 @@ function h(tag, attrs, ...kids){
   return e;
 }
 const $ = id => document.getElementById(id);
-const APP_VERSION = "2.18";   // sube con cada publicación
+const APP_VERSION = "2.19";   // sube con cada publicación
 const VIEWS = ["inicio", "partidos", "nuevo", "estadisticas", "perfil", "ajustes"];
 function today(){ const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
 function fmtDate(s){
@@ -385,7 +385,7 @@ function normMatch(d){
     date: typeof d?.date === "string" ? d.date : "", place: String(d?.place ?? ""),
     teams: { a: side(d?.teams?.a), b: side(d?.teams?.b) },
     sets: (Array.isArray(d?.sets) ? d.sets : []).slice(0, 5).map(s => ({ a: Math.max(0, Math.min(99, +s?.a || 0)), b: Math.max(0, Math.min(99, +s?.b || 0)) })),
-    status: d?.status === "played" ? "played" : "open", votes, time: /^\d{2}:\d{2}$/.test(d?.time || "") ? d.time : "", present: cleanFlags(d?.present), done: cleanFlags(d?.done), started: !!d?.started, fixing: !!d?.fixing, n7: true, feel: d?.n7 ? cleanFeel(d.feel, 7) : Object.assign(cleanFeel(d?.feel, 5), cleanFeel(d?.mental, 7)), createdAt: +d?.createdAt || 0,
+    status: d?.status === "played" ? "played" : "open", votes, time: /^\d{2}:\d{2}$/.test(d?.time || "") ? d.time : "", booked: !!d?.booked, cost: Number.isFinite(+d?.cost) && +d.cost > 0 ? Math.min(Math.round(+d.cost), 99999999) : 0, payer: typeof d?.payer === "string" ? d.payer : null, paidBy: Array.isArray(d?.paidBy) ? d.paidBy.filter(k => typeof k === "string") : [], present: cleanFlags(d?.present), done: cleanFlags(d?.done), started: !!d?.started, fixing: !!d?.fixing, n7: true, feel: d?.n7 ? cleanFeel(d.feel, 7) : Object.assign(cleanFeel(d?.feel, 5), cleanFeel(d?.mental, 7)), createdAt: +d?.createdAt || 0,
     // Partidos antiguos: solo se sabe cuántos sets ganó cada pareja, y el MVP y la jugada ya venían decididos.
     setScore: d?.setScore && typeof d.setScore === "object" ? { a: Math.max(0, Math.min(9, +d.setScore.a || 0)), b: Math.max(0, Math.min(9, +d.setScore.b || 0)) } : null,
     winner: d?.winner === "a" || d?.winner === "b" ? d.winner : null,
@@ -861,6 +861,7 @@ function board(m, big){
   return h("div", { class: "board" + (big ? " big" : "") }, team("a"), team("b"));
 }
 function metaLine(m){ return fmtDate(m.date) + (m.time ? " · " + m.time : "") + (m.place ? " · " + m.place : ""); }
+function debtNote(m){ const u = me(); return m.payer && m.payer !== u && m.cost && players(m).includes(u) && !m.paidBy.includes(u) ? "Debes " + money(Math.ceil(m.cost / (players(m).length || 4))) + " a " + pname(m.payer) : null; }
 function statusPill(m){
   if (m.status === "open") { const ph = phase(m), v = voters(m), u = me();
     if (ph === "fix") return h("span", { class: "pill" }, "En corrección");
@@ -873,7 +874,8 @@ function matchLink(m){
   const r = m.status === "played" ? myResult(m, me()) : null, f = m.status === "played" ? feeling(m, me()) : null;
   return h("a", { class: "cardlink", href: "#p-" + m.id }, h("article", { class: "card" },
     h("div", { class: "meta" }, r ? h("span", { class: "res " + r, title: RES[r][1], "aria-label": RES[r][1] }, RES[r][0]) : null, h("span", null, metaLine(m)), h("span", { class: "grow" }), statusPill(m)),
-    board(m, false), f ? h("div", { class: "meta" }, "Mental: " + FEEL[f - 1].toLowerCase()) : null));
+    board(m, false), f ? h("div", { class: "meta" }, "Mental: " + FEEL[f - 1].toLowerCase()) : null,
+    debtNote(m) ? h("div", { class: "meta" }, h("span", { class: "pill warn" }, "Cancha: " + debtNote(m).toLowerCase())) : null));
 }
 function formDots(form){ return h("span", { class: "form", title: "Últimos partidos" }, form.slice(-5).map(f => h("b", { class: f }))); }
 function stars(val, onPick, name){ return scale7(val, onPick, "Nota para " + name, false); }
@@ -1003,6 +1005,32 @@ function teamsCard(id, m){
       h("div", { class: "grow" }, h("input", { type: "text", id: "guest-name", placeholder: "Alguien sin la app: su nombre", maxlength: "30", "aria-label": "Nombre del invitado", autocomplete: "off" })),
       h("button", { class: "btn", type: "submit" }, "Agregar")));
 }
+// Cancha: si está reservada, quién la pagó, cuánto le toca a cada uno y quién ya le devolvió su parte.
+const money = n => "$" + Math.round(n).toLocaleString("es-CL");
+function courtCard(id, m){
+  const u = me(), ps = players(m), n = ps.length || 4, share = m.cost ? Math.ceil(m.cost / n) : 0, inM = m.members.includes(u), payer = m.payer && ps.includes(m.payer) ? m.payer : m.payer;
+  const paid = k => k === payer || m.paidBy.includes(k), toggle = k => patchMatch(id, { paidBy: paid(k) ? m.paidBy.filter(x => x !== k) : [...m.paidBy, k] });
+  const amount = () => { const v = Math.round(+String($("court-cost").value).replace(/[^\d]/g, "")); return v > 0 ? v : 0; };
+  const owe = ps.filter(k => !paid(k));
+  return h("div", { class: "card" }, h("div", { class: "row", style: "justify-content:space-between" }, h("h3", { style: "font-size:20px" }, "Cancha"),
+      h("span", { class: "pill" + (m.booked ? " mvp" : " warn") }, m.booked ? (payer ? "Reservada y pagada" : "Reservada") : "Sin reservar")),
+    inM && !payer ? h("div", { class: "row" }, h("button", { class: "btn sm", type: "button", onclick: () => patchMatch(id, { booked: !m.booked }) }, m.booked ? "Marcar sin reservar" : "Ya está reservada")) : null,
+    !payer ? (inM ? h("form", { class: "row", style: "align-items:flex-end", onsubmit: e => { e.preventDefault(); const v = amount(); if (!v) return toast("Escribe cuánto salió la cancha."); patchMatch(id, { booked: true, cost: v, payer: u, paidBy: [] }); toast("Anotado: " + money(Math.ceil(v / n)) + " cada uno."); } },
+          h("label", { class: "f grow", style: "margin:0" }, "¿La pagaste tú? Cuánto salió en total", h("input", { type: "text", inputmode: "numeric", id: "court-cost", placeholder: "Ej.: 40000", maxlength: "9", autocomplete: "off" })),
+          h("button", { class: "btn primary", type: "submit" }, "Yo la pagué")) : h("p", { class: "muted small", style: "margin:0" }, "Nadie ha anotado el pago todavía."))
+      : [h("p", { style: "margin:0" }, h("b", null, label(payer)), " pagó " + money(m.cost) + " · ", h("b", null, money(share)), " cada uno (entre " + n + ")"),
+        ps.includes(u) && u !== payer ? h("div", { class: "note", style: "margin:0" }, paid(u) ? "Ya le pagaste tu parte a " + pname(payer) + "." : h("b", null, "Le debes " + money(share) + " a " + pname(payer) + "."),
+          h("div", { style: "margin-top:8px" }, h("button", { class: "btn sm" + (paid(u) ? "" : " primary"), type: "button", onclick: () => toggle(u) }, paid(u) ? "Todavía no le pago" : "Ya le pagué"))) : null,
+        u === payer ? h("p", { class: "muted small", style: "margin:0" }, owe.length ? "Te deben " + money(share * owe.length) + " en total. Toca a quien ya te pagó." : "Ya te pagaron todos.") : null,
+        ps.map(k => h("div", { class: "frow" }, avatar(k), h("b", { class: "grow" }, label(k)),
+          k === payer ? h("span", { class: "pill mvp" }, "Pagó la cancha")
+          : u === payer ? h("button", { class: "btn sm" + (paid(k) ? "" : " primary"), type: "button", "aria-pressed": String(paid(k)), onclick: () => toggle(k) }, paid(k) ? "Pagó ✓" : "Debe " + money(share))
+          : h("span", { class: "pill" + (paid(k) ? " mvp" : " warn") }, paid(k) ? "Pagó" : "Debe " + money(share)))),
+        u === payer ? h("form", { class: "row", style: "align-items:flex-end", onsubmit: e => { e.preventDefault(); const v = amount(); if (!v) return toast("Escribe cuánto salió la cancha."); patchMatch(id, { cost: v }); } },
+          h("label", { class: "f grow", style: "margin:0" }, "Corregir el total", h("input", { type: "text", inputmode: "numeric", id: "court-cost", value: String(m.cost), maxlength: "9", autocomplete: "off" })),
+          h("button", { class: "btn sm", type: "submit" }, "Guardar"),
+          h("button", { class: "btn sm danger", type: "button", onclick: () => patchMatch(id, { cost: 0, payer: null, paidBy: [] }) }, "Quitar pago")) : null]);
+}
 function scoreCard(id, m){
   const sets = (m.sets.length ? m.sets : [{ a: 0, b: 0 }]).map(s => ({ a: s.a, b: s.b }));
   const put = () => patchMatch(id, { sets });
@@ -1113,7 +1141,7 @@ function viewMatch(id){
           h("label", { class: "f grow" }, "Fecha", h("input", { type: "date", value: m.date, onchange: e => { if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) patchMatch(id, { date: e.target.value }); } })),
           h("label", { class: "f grow" }, "Hora", h("input", { type: "time", value: m.time, onchange: e => patchMatch(id, { time: e.target.value }) }))),
         h("label", { class: "f" }, "Lugar", h("input", { type: "text", maxlength: "60", value: m.place, placeholder: "Club o cancha", autocomplete: "off", onchange: e => patchMatch(id, { place: e.target.value.trim() }) }))),
-      teamsCard(id, m),
+      teamsCard(id, m), courtCard(id, m),
       h("div", { class: "card" }, h("h3", { style: "font-size:20px" }, "¿Quién está?"),
         ps.length < 4 ? h("p", { class: "muted small", style: "margin:0" }, "Faltan jugadores: completa las dos parejas para poder empezar.") : h("p", { class: "muted small", style: "margin:0" }, "El partido comienza cuando todos marquen que están presentes."),
         who("present", "Presente", "Falta"),
@@ -1137,6 +1165,7 @@ function viewMatch(id){
                 if (v.every(k => k === u || m.done[k])) finish({ ["done." + u]: true }); else { patchMatch(id, { ["done." + u]: true }); toast("Anotado. Falta que los demás marquen que terminó."); }
               } }, "Terminó el partido")) : null,
           m.owner === u ? h("button", { class: "btn sm", type: "button", onclick: () => finish({}) }, "Terminar para todos") : null)),
+      courtCard(id, m),
       h("details", { class: "card fold" }, h("summary", null, "Cambiar parejas"), teamsCard(id, m)),
       h("div", { class: "row" }, del))];
   }
@@ -1153,6 +1182,7 @@ function viewMatch(id){
   return [h("section", null, head, partyCard(m, inMatch && !voted),
     inMatch && (!voted || editing) ? voteCard(id, m) : null,
     inMatch && !voted ? null : resultsCard(m),
+    m.payer ? courtCard(id, m) : null,
     h("div", { class: "row" },
       inMatch && voted && !editing ? h("button", { class: "btn sm", type: "button", onclick: () => { state.editVote[id] = true; render(); } }, "Cambiar mi calificación") : null,
       h("button", { class: "btn sm", type: "button", onclick: () => patchMatch(id, { status: "open", fixing: true }) }, "Corregir marcador o parejas"), del))];
