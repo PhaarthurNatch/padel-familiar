@@ -291,7 +291,7 @@ function h(tag, attrs, ...kids){
   return e;
 }
 const $ = id => document.getElementById(id);
-const APP_VERSION = "2.2";   // sube con cada publicación
+const APP_VERSION = "2.3";   // sube con cada publicación
 const VIEWS = ["inicio", "partidos", "nuevo", "estadisticas", "perfil", "ajustes"];
 function today(){ const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
 function fmtDate(s){
@@ -551,10 +551,11 @@ function avatar(k){
 /* ---------- avatar dibujado: usa el generador de personajes (carpeta avatar/), que se carga solo cuando hace falta ---------- */
 let DIBU = null, dibuAsked = false;
 function loadDibu(){ if (dibuAsked) return; dibuAsked = true; import("./avatar/dibu.js").then(m => { DIBU = m; render(true); }).catch(() => { dibuAsked = false; }); }
-const AV_FIELDS = ["morfologia", "talla", "genero", "piel", "cara", "pelo", "colorPelo", "ojos", "nariz", "cejas", "barba", "bigote", "gafas", "sombrero", "prenda", "ropa"];
+const AV_FIELDS = ["morfologia", "talla", "genero", "piel", "cara", "pelo", "colorPelo", "ojos", "nariz", "cejas", "barba", "bigote", "gafas", "sombrero", "prenda", "ropa", "pala", "palaForma"];
 function cleanAvatar(a){
   if (!a || typeof a !== "object") return null; const o = {};
   for (const k of [...AV_FIELDS, "semilla"]) { const v = a[k]; if (v === null) o[k] = null; else if (typeof v === "string" && /^[#\w-]{1,24}$/.test(v)) o[k] = v; }
+  if (typeof a.palaModelo === "string" && a.palaModelo.trim()) o.palaModelo = a.palaModelo.trim().slice(0, 40);
   return Object.keys(o).length ? o : null;
 }
 const avCache = {};
@@ -565,11 +566,15 @@ function avatarImg(k, a){
   catch (e) { return null; }
 }
 // Personaje de cuerpo entero, animado y con su paleta de pádel. Un solo ciclo de animación mueve todos los que haya en pantalla.
-function drawRacket(g, x, y, ang, color){
+const PALA_SHAPES = { redonda: [76, -176, -262], lagrima: [78, -198, -272], diamante: [82, -222, -274] };   // ancho, altura de la parte más ancha, punta
+const AV_PALA = ["#dcf442", "#f4f7fc", "#1e1a22", "#d84a3a", "#2f6fd6", "#2fae5a", "#f08a2c", "#8a5bd6", "#e85aa0", "#35c7c0"];
+function drawRacket(g, x, y, ang, color, shape){
+  const [w, yw, top] = PALA_SHAPES[shape] || PALA_SHAPES.redonda;
   g.save(); g.translate(x, y); g.rotate(ang); g.translate(0, 40); g.lineJoin = g.lineCap = "round"; g.strokeStyle = "#1e1a22"; g.lineWidth = 9;
   g.fillStyle = "#1e1a22"; g.beginPath(); g.roundRect(-13, -92, 26, 104, 10); g.fill(); g.stroke();                 // mango
-  g.fillStyle = color; g.beginPath(); g.ellipse(0, -176, 74, 92, 0, 0, Math.PI * 2); g.fill(); g.stroke();          // cabeza
-  g.fillStyle = "rgba(20,20,30,.55)"; for (let r = -2; r <= 2; r++) for (let c = -2; c <= 2; c++) { if (Math.abs(r) + Math.abs(c) > 3) continue; g.beginPath(); g.arc(c * 22, -176 + r * 26, 6, 0, Math.PI * 2); g.fill(); }
+  g.fillStyle = color; g.beginPath(); g.moveTo(0, -84); g.bezierCurveTo(-w * 0.85, -96, -w, yw + 44, -w, yw); g.bezierCurveTo(-w, yw - 46, -w * 0.62, top, 0, top);
+  g.bezierCurveTo(w * 0.62, top, w, yw - 46, w, yw); g.bezierCurveTo(w, yw + 44, w * 0.85, -96, 0, -84); g.closePath(); g.fill(); g.stroke();   // cabeza: redonda, lágrima o diamante
+  g.fillStyle = /^#(1|2|0)/.test(color) ? "rgba(255,255,255,.45)" : "rgba(20,20,30,.55)"; for (let r = -2; r <= 2; r++) for (let c = -2; c <= 2; c++) { if (Math.abs(r) + Math.abs(c) > 3) continue; g.beginPath(); g.arc(c * 22, (yw + top + -84) / 3 + 4 + r * 26, 6, 0, Math.PI * 2); g.fill(); }
   g.restore();
 }
 function animState(t){
@@ -585,13 +590,13 @@ function drawBody(cv, t){
   // La pala va fija en la mano: su mango queda perpendicular al antebrazo (codo → mano) y se pinta antes que el personaje, para que la mano lo tape y lo agarre.
   const an = DIBU.anclasDibu(A, e), vx = an.manoDer[0] - an.codoDer[0], vy = an.manoDer[1] - an.codoDer[1];
   let dx = vy, dy = -vx; if (dy > 0) { dx = -dx; dy = -dy; }
-  drawRacket(g, an.manoDer[0], an.manoDer[1], Math.atan2(dx, -dy), A.ficha.ropa2 || "#dcf442");
+  drawRacket(g, an.manoDer[0], an.manoDer[1], Math.atan2(dx, -dy), (cv._pala && cv._pala.pala) || "#dcf442", cv._pala && cv._pala.palaForma);
   DIBU.dibujarDibu(g, A, e);
 }
 function bodyCanvas(k, a){
   if (!DIBU) { loadDibu(); return null; }
   const cv = h("canvas", { class: "body", width: "380", height: "464", role: "img", "aria-label": "Personaje de " + pname(k) + " con su paleta", "data-anim": "1" });
-  try { cv._asp = DIBU.crearAspectoDibu(Object.assign({ semilla: k }, a)); drawBody(cv, 0.6); } catch (err) { return null; }
+  try { cv._pala = a; cv._asp = DIBU.crearAspectoDibu(Object.assign({ semilla: k }, a)); drawBody(cv, 0.6); } catch (err) { return null; }
   startAnim(); return cv;
 }
 let animOn = false, animLast = 0;
@@ -630,18 +635,21 @@ function avatarEditor(){
     : cat === "rasgos" ? [opts("Ojos", "ojos", only(DIBU.OJOS_DIBU, ["grandes", "saltones", "separados", "medios", "altos", "punto"])), opts("Nariz", "nariz", DIBU.NARICES), opts("Cejas", "cejas", ["finas", "normales", "gruesas"])]
     : cat === "cuerpo" ? [opts("Tipo de cuerpo", "morfologia", only(DIBU.MORFOLOGIAS, ["medio", "flaco", "fuerte", "huevo", "pera", "bajo", "alto", "cabezon"]), false, { medio: "Medio", flaco: "Flaco", fuerte: "Fuerte", huevo: "Barrigón", pera: "Caderas anchas", bajo: "Bajo y ancho", alto: "Piernas largas", cabezon: "Cabezón" }),
         opts("Estatura", "talla", only(DIBU.TALLAS, ["bajito", "normal", "alto"]))]
+    : cat === "pala" ? [strip("Color de la pala", AV_PALA.map((c, i) => h("button", { class: "sw", type: "button", style: "background:" + c, "aria-label": "Color de pala " + (i + 1), "aria-pressed": String((d.pala || "#dcf442") === c), onclick: () => set("pala", c) }))),
+        strip("Forma", ["redonda", "lagrima", "diamante"].map(v => h("button", { class: "chip nolead opt", type: "button", "aria-pressed": String((d.palaForma || "redonda") === v), onclick: () => set("palaForma", v) }, { redonda: "Redonda", lagrima: "Lágrima", diamante: "Diamante" }[v]))),
+        h("label", { class: "f" }, "¿Qué pala usas? (opcional)", h("input", { type: "text", id: "pala-modelo", maxlength: "40", placeholder: "Marca y modelo", autocomplete: "off", value: d.palaModelo || "", oninput: e => { d.palaModelo = e.target.value; } }))]
     : cat === "extras" ? [opts("Barba", "barba", DIBU.BARBAS, true), opts("Bigote", "bigote", DIBU.BIGOTES, true), opts("Lentes", "gafas", DIBU.GAFAS_DIBU, true)]
     : [opts("Gorro", "sombrero", DIBU.SOMBREROS_DIBU, true), opts("Ropa", "prenda", only(DIBU.PRENDAS, ["camiseta", "polo", "camisa", "sudadera", "jersey", "chaqueta", "tirantes"])), colors("Color de la ropa", "ropa", AV_CLOTH)];
   const cv = h("canvas", { class: "avprev", width: "336", height: "336", role: "img", "aria-label": "Vista previa de tu avatar" });
   try { DIBU.retratoDibu(cv.getContext("2d"), Object.assign({}, d), 168, 174, 336, { expresion: "contento" }); } catch (e) {}
   return h("div", { class: "card" }, h("h3", { style: "font-size:20px" }, "Tu avatar"), h("div", { class: "avrow" }, bodyCanvas(u, d), cv),
     h("p", { class: "muted small", style: "margin:0;text-align:center" }, "El círculo es tu foto de perfil."),
-    h("div", { class: "seg", role: "group", "aria-label": "Qué cambiar" }, [["cara", "Cara"], ["cuerpo", "Cuerpo"], ["pelo", "Pelo"], ["rasgos", "Rasgos"], ["extras", "Barba"], ["ropa", "Ropa"]].map(([k, t]) =>
+    h("div", { class: "seg", role: "group", "aria-label": "Qué cambiar", "data-sx": "avtabs" }, [["cara", "Cara"], ["cuerpo", "Cuerpo"], ["pelo", "Pelo"], ["rasgos", "Rasgos"], ["extras", "Barba"], ["ropa", "Ropa"], ["pala", "Pala"]].map(([k, t]) =>
       h("button", { type: "button", "aria-pressed": String(k === cat), onclick: () => { state.avCat = k; render(); } }, t))),
     body,
     h("div", { class: "row" },
       h("button", { class: "btn primary", type: "button", onclick: async () => {
-        const out = { semilla: String(d.semilla) }; AV_FIELDS.forEach(k => { out[k] = f[k] ?? null; }); const av = cleanAvatar(out);
+        const out = { semilla: String(d.semilla) }; AV_FIELDS.forEach(k => { out[k] = f[k] ?? null; }); out.pala = d.pala || "#dcf442"; out.palaForma = d.palaForma || "redonda"; out.palaModelo = d.palaModelo || ""; const av = cleanAvatar(out);
         try { await api.saveUser(u, { avatar: av }); state.users[u] = Object.assign({}, state.users[u], { avatar: av }); state.avOpen = false; toast("Avatar guardado."); render(); } catch (err) { saveError(err); } } }, "Guardar avatar"),
       h("button", { class: "btn", type: "button", onclick: () => { state.avDraft = { semilla: "r" + Math.random().toString(36).slice(2, 9) }; render(); } }, "Al azar"),
       h("button", { class: "btn", type: "button", onclick: () => { state.avOpen = false; render(); } }, "Cancelar"),
@@ -968,7 +976,7 @@ function viewStats(){
   if (tab === "evo") {
     const who = ids.includes(state.who) ? state.who : ids.includes(me()) ? me() : ids[0];
     body = [h("div", { class: "chips", role: "group", "aria-label": "Jugador" }, ids.map(k => h("button", { class: "chip", type: "button", "aria-pressed": String(k === who), onclick: () => { state.who = k; render(); } }, avatar(k), label(k)))),
-      state.users[who] && state.users[who].avatar ? h("div", { class: "card" }, bodyCanvas(who, state.users[who].avatar), h("b", { style: "text-align:center" }, pname(who))) : null, evolution(who)];
+      state.users[who] && state.users[who].avatar ? h("div", { class: "card" }, bodyCanvas(who, state.users[who].avatar), h("b", { style: "text-align:center" }, pname(who)), state.users[who].avatar.palaModelo ? h("div", { class: "muted small", style: "text-align:center" }, "Pala: " + state.users[who].avatar.palaModelo) : null) : null, evolution(who)];
   } else if (tab === "rank") {
     body = [h("p", { class: "muted small", style: "margin:0" }, "Ordenado por % de victorias. Toca un jugador para ver más."),
       order.map((x, i) => h("button", { class: "rank", type: "button", "aria-expanded": String(state.openRank === x.id), onclick: () => { state.openRank = state.openRank === x.id ? null : x.id; render(); } },
@@ -1002,7 +1010,7 @@ function viewProfile(){
     [fmtAvg(so.selfN ? so.self / so.selfN : null), "Cómo te sientes jugando"], [fmtAvg(so.othersN ? so.others / so.othersN : null), "Nota que te ponen los demás"]] : [];
   return [h("section", null,
     h("div", { class: "sec-head" }, h("h2", null, pname(u)), h("a", { class: "aside", href: "#ajustes" }, "Ajustes")),
-    av ? h("div", { class: "card" }, bodyCanvas(u, av))
+    av ? h("div", { class: "card" }, bodyCanvas(u, av), av.palaModelo ? h("div", { class: "muted small", style: "text-align:center" }, "Pala: " + av.palaModelo) : null)
       : h("div", { class: "card" }, h("p", { style: "margin:0" }, "Todavía no tienes personaje."), h("div", null, h("a", { class: "btn primary", href: "#ajustes", style: "display:inline-flex;align-items:center;text-decoration:none", onclick: () => { state.avOpen = true; state.avDraft = { semilla: u }; loadDibu(); } }, "Crear avatar"))),
     s ? h("div", { class: "grid2" }, tiles.map(([n, l]) => h("div", { class: "stat", style: "background:var(--panel)" }, h("div", { class: "n" }, n), h("div", { class: "l" }, l))))
       : note("Tus números aparecen cuando termines tu primer partido."))];
