@@ -210,10 +210,14 @@ nav.tabs a{position:relative}
 .avrow .avprev{width:104px;height:104px;align-self:flex-end}
 .sw{width:44px;height:44px;border-radius:50%;border:3px solid transparent;padding:0}
 .sw[aria-pressed=true]{border-color:var(--ball);outline:2px solid var(--court-deep);outline-offset:-5px}
+.hs{display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;padding:2px 16px 8px;margin:0 -16px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.hs::-webkit-scrollbar{display:none}
+.hs>*{flex:none}
 .optl{font-size:13px;color:var(--muted);margin-bottom:6px}
 .chip.opt{min-height:40px;padding:4px 12px;font-size:14px;font-weight:500}
 /* Selector de sección y gráficos */
 .seg{display:flex;gap:4px;background:var(--court-deep);border-radius:12px;padding:4px}
+.seg{overflow-x:auto;scrollbar-width:none}
 .seg button{flex:1 1 auto;border:0;background:transparent;border-radius:9px;min-height:44px;padding:0 6px;font-size:13.5px;font-weight:600;color:var(--muted)}
 .seg button[aria-pressed=true]{background:var(--panel-2);color:var(--chalk)}
 .chart svg{display:block;width:100%;height:auto;touch-action:pan-y}
@@ -286,7 +290,7 @@ function h(tag, attrs, ...kids){
   return e;
 }
 const $ = id => document.getElementById(id);
-const APP_VERSION = "2.0";   // sube con cada publicación
+const APP_VERSION = "2.1";   // sube con cada publicación
 const VIEWS = ["inicio", "partidos", "nuevo", "estadisticas", "perfil"];
 function today(){ const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
 function fmtDate(s){
@@ -546,7 +550,7 @@ function avatar(k){
 /* ---------- avatar dibujado: usa el generador de personajes (carpeta avatar/), que se carga solo cuando hace falta ---------- */
 let DIBU = null, dibuAsked = false;
 function loadDibu(){ if (dibuAsked) return; dibuAsked = true; import("./avatar/dibu.js").then(m => { DIBU = m; render(true); }).catch(() => { dibuAsked = false; }); }
-const AV_FIELDS = ["genero", "piel", "cara", "pelo", "colorPelo", "ojos", "nariz", "cejas", "barba", "bigote", "gafas", "sombrero", "prenda", "ropa"];
+const AV_FIELDS = ["morfologia", "talla", "genero", "piel", "cara", "pelo", "colorPelo", "ojos", "nariz", "cejas", "barba", "bigote", "gafas", "sombrero", "prenda", "ropa"];
 function cleanAvatar(a){
   if (!a || typeof a !== "object") return null; const o = {};
   for (const k of [...AV_FIELDS, "semilla"]) { const v = a[k]; if (v === null) o[k] = null; else if (typeof v === "string" && /^[#\w-]{1,24}$/.test(v)) o[k] = v; }
@@ -597,6 +601,7 @@ function startAnim(){
   };
   requestAnimationFrame(ms => { animLast = ms; tick(ms); });
 }
+const AV_SX = {};
 const AV_WORDS = { ovalo: "Óvalo", nino: "Niño", tupe: "Tupé", mono: "Moño", cuna: "Cuña", monoculo: "Monóculo", panuelo: "Pañuelo", bombin: "Bombín", policia: "Policía", faraon: "Faraón", napoleon: "Napoleón", sol: "De sol", ala: "Ala ancha", ducha: "De ducha", pincho: "Pinchos", corona: "Coronilla" };
 const avWord = v => v == null ? "Sin" : AV_WORDS[v] || (v[0].toUpperCase() + v.slice(1).replace(/_/g, " "));
 const AV_SKIN = ["#f6d5bb", "#f2c7a6", "#f0c39c", "#e9b48e", "#d99c70", "#bf8259", "#99613f", "#7a4a30"];
@@ -609,21 +614,25 @@ function avatarEditor(){
   if (!DIBU) { loadDibu(); return note("Cargando el creador de avatares…"); }
   const d = state.avDraft, f = DIBU.crearAspectoDibu(Object.assign({ hervor: false }, d)).ficha, cat = state.avCat || "cara";
   const set = (k, v) => { d[k] = v; render(); };
-  const opts = (title, k, list, none) => h("div", null, h("div", { class: "optl" }, title), h("div", { class: "chips", role: "group", "aria-label": title },
-    [...(none ? [null] : []), ...list].map(v => h("button", { class: "chip nolead opt", type: "button", "aria-pressed": String((f[k] ?? null) === v), onclick: () => set(k, v) }, avWord(v)))));
-  const colors = (title, k, list) => h("div", null, h("div", { class: "optl" }, title), h("div", { class: "chips", role: "group", "aria-label": title },
-    list.map((c, i) => h("button", { class: "sw", type: "button", style: "background:" + c, "aria-label": title + " " + (i + 1), "aria-pressed": String(String(f[k] || "").toLowerCase() === c), onclick: () => set(k, c) }))));
+  // Cada rasgo es una fila que se desliza de lado; la app recuerda hasta dónde la deslizaste.
+  const strip = (title, kids) => h("div", null, h("div", { class: "optl" }, title), h("div", { class: "hs", role: "group", "aria-label": title, "data-sx": title, onscroll: e => { AV_SX[title] = e.target.scrollLeft; } }, kids));
+  const opts = (title, k, list, none, names) => strip(title,
+    [...(none ? [null] : []), ...list].map(v => h("button", { class: "chip nolead opt", type: "button", "aria-pressed": String((f[k] ?? null) === v), onclick: () => set(k, v) }, (names && names[v]) || avWord(v))));
+  const colors = (title, k, list) => strip(title,
+    list.map((c, i) => h("button", { class: "sw", type: "button", style: "background:" + c, "aria-label": title + " " + (i + 1), "aria-pressed": String(String(f[k] || "").toLowerCase() === c), onclick: () => set(k, c) })));
   const only = (list, keep) => list.filter(v => keep.includes(v));
   const body = cat === "cara" ? [opts("Género", "genero", ["hombre", "mujer"]), colors("Piel", "piel", AV_SKIN), opts("Forma de la cara", "cara", only(DIBU.CARAS_DIBU, ["ovalo", "redonda", "caja", "huevo", "pera"]))]
     : cat === "pelo" ? [opts("Peinado", "pelo", DIBU.PELOS_DIBU), colors("Color de pelo", "colorPelo", AV_HAIR)]
     : cat === "rasgos" ? [opts("Ojos", "ojos", only(DIBU.OJOS_DIBU, ["grandes", "saltones", "separados", "medios", "altos", "punto"])), opts("Nariz", "nariz", DIBU.NARICES), opts("Cejas", "cejas", ["finas", "normales", "gruesas"])]
+    : cat === "cuerpo" ? [opts("Tipo de cuerpo", "morfologia", only(DIBU.MORFOLOGIAS, ["medio", "flaco", "fuerte", "huevo", "pera", "bajo", "alto", "cabezon"]), false, { medio: "Medio", flaco: "Flaco", fuerte: "Fuerte", huevo: "Barrigón", pera: "Caderas anchas", bajo: "Bajo y ancho", alto: "Piernas largas", cabezon: "Cabezón" }),
+        opts("Estatura", "talla", only(DIBU.TALLAS, ["bajito", "normal", "alto"]))]
     : cat === "extras" ? [opts("Barba", "barba", DIBU.BARBAS, true), opts("Bigote", "bigote", DIBU.BIGOTES, true), opts("Lentes", "gafas", DIBU.GAFAS_DIBU, true)]
     : [opts("Gorro", "sombrero", DIBU.SOMBREROS_DIBU, true), opts("Ropa", "prenda", only(DIBU.PRENDAS, ["camiseta", "polo", "camisa", "sudadera", "jersey", "chaqueta", "tirantes"])), colors("Color de la ropa", "ropa", AV_CLOTH)];
   const cv = h("canvas", { class: "avprev", width: "336", height: "336", role: "img", "aria-label": "Vista previa de tu avatar" });
   try { DIBU.retratoDibu(cv.getContext("2d"), Object.assign({}, d), 168, 174, 336, { expresion: "contento" }); } catch (e) {}
   return h("div", { class: "card" }, h("h3", { style: "font-size:20px" }, "Tu avatar"), h("div", { class: "avrow" }, bodyCanvas(u, d), cv),
     h("p", { class: "muted small", style: "margin:0;text-align:center" }, "El círculo es tu foto de perfil."),
-    h("div", { class: "seg", role: "group", "aria-label": "Qué cambiar" }, [["cara", "Cara"], ["pelo", "Pelo"], ["rasgos", "Rasgos"], ["extras", "Barba"], ["ropa", "Ropa"]].map(([k, t]) =>
+    h("div", { class: "seg", role: "group", "aria-label": "Qué cambiar" }, [["cara", "Cara"], ["cuerpo", "Cuerpo"], ["pelo", "Pelo"], ["rasgos", "Rasgos"], ["extras", "Barba"], ["ropa", "Ropa"]].map(([k, t]) =>
       h("button", { type: "button", "aria-pressed": String(k === cat), onclick: () => { state.avCat = k; render(); } }, t))),
     body,
     h("div", { class: "row" },
@@ -1251,7 +1260,9 @@ function render(fromData){
   else if (!state.got) kids = [h("section", null, note(state.slow ? "Todavía no se puede llegar a los datos. La página sigue intentando; revisa tu conexión." : "Cargando tus partidos…"))];
   else kids = r.v === "amigo" ? viewFriendLink(r.uid) : r.v === "historial" ? viewHistoryJoin(r.ids) : r.v === "partido" ? viewMatch(r.id) : r.v === "nuevo" ? viewNew() : r.v === "estadisticas" ? viewStats() : r.v === "perfil" ? viewProfile() : viewHome();
   if (state.authReady && r.v !== "perfil") kids.unshift(installBanner());
+  document.querySelectorAll("[data-sx]").forEach(el => { AV_SX[el.dataset.sx] = el.scrollLeft; });   // antes de redibujar, recuerda cada fila deslizada
   $("app").replaceChildren(...kids.filter(Boolean));
+  document.querySelectorAll("[data-sx]").forEach(el => { const x = AV_SX[el.dataset.sx]; if (x) el.scrollLeft = x; });
 }
 // Tocar la pestaña donde ya estás vuelve arriba.
 document.querySelector("nav.tabs").addEventListener("click", e => { const a = e.target.closest("a"); if (a && a.getAttribute("href") === location.hash) window.scrollTo(0, 0); });
