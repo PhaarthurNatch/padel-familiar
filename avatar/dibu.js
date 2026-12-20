@@ -598,6 +598,7 @@ function artic(v, claves) {
   const r = {}; let alguno = false;
   for (const k of claves) { r[k] = lim(num(v[k], 0), -180, 180); if (typeof v[k] === 'number') alguno = true; }
   r.mezcla = lim(num(v.mezcla, 1));
+  if (typeof v.dorso === 'boolean') r.dorso = v.dorso;   // (Padel Family) fija qué cara de la mano se ve, para que el pulgar no cambie de lado al moverse
   return alguno ? r : null;
 }
 const OTRO_NOMBRE = { neutral: 'neutro', feliz: 'contento', alegre: 'contento', enfadado: 'enfado', furioso: 'enfado', asustado: 'miedo', sorprendido: 'sorpresa', riendo: 'risa', llora: 'llorando', gritando: 'grito', guino: 'guino', dormida: 'dormido', aburrida: 'aburrido' };
@@ -975,6 +976,7 @@ function armar(A, E) {
       // Y con el codo bajo y el antebrazo doblado del todo hacia la cara (el dedo a la boca de quien prueba algo), también el dorso: «esa mano debería ir
       // al revés» (el dueño, 12-12-2026: Loretta probaba la crema enseñando la palma, con el pulgar hacia fuera).
       if (w > 0.5) dorso = Math.cos(t2) > 0.1 || (Math.sin(t2) < -0.5 && Math.cos(h) > 0) || (ar.codo <= -120 && Math.cos(h) > 0);
+      if (w > 0.5 && ar.dorso != null) dorso = ar.dorso;   // (Padel Family)
     }
     if (cuelga > 0.5 && X.braz) { mx += s * X.braz * 0.14 * L; cx += s * X.braz * 0.1 * L; }   // la actitud: brazos que se abren o se pegan al cuerpo
     if (anda && bal) {

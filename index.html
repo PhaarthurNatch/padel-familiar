@@ -228,6 +228,7 @@ canvas.mini{width:54px;height:66px;flex:none;pointer-events:none}
 /* Amigos */
 .frow{display:flex;align-items:center;gap:10px;min-height:48px}
 .frow .av{width:36px;height:36px}
+.flink{display:flex;align-items:center;gap:10px;min-height:48px;color:inherit;text-decoration:none}
 .frow .btn{min-height:40px;padding:4px 14px;font-size:14px}
 .userchip{position:relative}
 .badge{position:absolute;top:-6px;left:22px;background:var(--loss);color:#3a0d05;border-radius:999px;min-width:18px;height:18px;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 4px}
@@ -320,7 +321,7 @@ function h(tag, attrs, ...kids){
   return e;
 }
 const $ = id => document.getElementById(id);
-const APP_VERSION = "2.6";   // sube con cada publicación
+const APP_VERSION = "2.7";   // sube con cada publicación
 const VIEWS = ["inicio", "partidos", "nuevo", "estadisticas", "perfil", "ajustes"];
 function today(){ const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
 function fmtDate(s){
@@ -420,8 +421,8 @@ const demoApi = {
   async signIn(){ this.onAuth({ uid: this.uid, name: this.people[this.uid] }); }, async signOut(){ this.onAuth(null); },
   emit(){ if (!this.cb) return; const o = {}; for (const k in this.store) if (this.store[k].members.includes(this.uid)) o[k] = normMatch(this.store[k]); this.cb(o, false); },
   watchMatches(uid, cb){ this.cb = cb; setTimeout(() => this.emit(), 0); return () => { this.cb = null; }; },
-  avs: {}, async getUser(uid){ return this.people[uid] ? { name: this.people[uid], avatar: this.avs[uid] || null } : null; },
-  async saveUser(uid, d){ if (d.name) this.people[uid] = d.name; if ("avatar" in d) this.avs[uid] = d.avatar; },
+  avs: {}, sts: {}, async getUser(uid){ return this.people[uid] ? { name: this.people[uid], avatar: this.avs[uid] || null, stats: this.sts[uid] || null } : null; },
+  async saveUser(uid, d){ if (d.name) this.people[uid] = d.name; if ("avatar" in d) this.avs[uid] = d.avatar; if (d.stats) this.sts[uid] = d.stats; },
   createMatch(data){ const id = "demo" + String(++this.n).padStart(4, "0"); this.store[id] = JSON.parse(JSON.stringify(data)); this.emit(); return id; },
   updateMatch(id, patch){ const m = this.store[id]; if (!m) return; for (const k in patch) { const v = JSON.parse(JSON.stringify(patch[k])); if (k.startsWith("votes.")) (m.votes = m.votes || {})[k.slice(6)] = v; else if (k.startsWith("feel.")) (m.feel = m.feel || {})[k.slice(5)] = v; else m[k] = v; } this.emit(); },
   async joinMatch(id, uid){ const m = this.store[id]; if (!m) throw { code: "not-found" }; if (!m.members.includes(uid)) m.members.push(uid); this.emit(); },
@@ -448,7 +449,7 @@ async function onAuth(user){
   render();
   try { // el nombre guardado en el perfil manda sobre el de Google
     const saved = await api.getUser(user.uid);
-    if (saved && saved.name) { state.users[user.uid] = { name: String(saved.name).slice(0, 30), avatar: cleanAvatar(saved.avatar) }; user.name = state.users[user.uid].name; }
+    if (saved && saved.name) { state.users[user.uid] = userOf(saved); user.name = state.users[user.uid].name; }
     else await api.saveUser(user.uid, { name: user.name });
   } catch (e) {}
   if (me() !== user.uid) return;
@@ -456,16 +457,39 @@ async function onAuth(user){
   unwatch = api.watchMatches(user.uid, (o, fromCache) => {
     state.matches = o; state.got = true;
     if (!fromCache) { clearTimeout(slowT); state.slow = false; }
-    loadNames(); render(true);
+    loadNames(); render(true); if (!fromCache) publishStats();
   }, () => { clearTimeout(slowT); state.failed = true; state.got = true; render(); });
   unwatchF = api.watchFriends(user.uid, o => { state.friends = o; loadNames(); render(true); });
   render();
 }
 const asked = {};
+function cleanStats(x){
+  if (!x || typeof x !== "object") return null; const o = {}, n = v => Math.max(0, Math.min(99999, Math.round(Number(v) || 0)));
+  for (const k of ["pj", "g", "e", "p", "pct", "mvp", "plays", "sw", "sl", "gw", "gl", "run"]) o[k] = n(x[k]);
+  o.avg = typeof x.avg === "number" && x.avg >= 1 && x.avg <= 5 ? x.avg : null;
+  o.form = Array.isArray(x.form) ? x.form.filter(f => f === "w" || f === "l" || f === "d").slice(-5) : [];
+  o.ach = Array.isArray(x.ach) ? x.ach.map(n).filter(i => i < 40).slice(0, 40) : [];
+  return o;
+}
+function userOf(d){ return { name: d && d.name ? String(d.name).slice(0, 30) : "Jugador", avatar: cleanAvatar(d && d.avatar), stats: cleanStats(d && d.stats) }; }
+// Cada persona publica un resumen de sus números en su perfil; así sus amigos lo ven aunque no hayan jugado juntos.
+let pubT = null;
+function publishStats(){
+  clearTimeout(pubT); pubT = setTimeout(() => {
+    const u = me(); if (!u || !state.got || state.failed) return;
+    const s = allStats()[u], a = achievements(u);
+    const mine = cleanStats(s ? Object.assign({}, s, { run: a.run, ach: a.list.map((x, i) => x.on ? i : -1).filter(i => i >= 0) }) : {});
+    if (JSON.stringify(mine) === JSON.stringify((state.users[u] || {}).stats || null)) return;
+    state.users[u] = Object.assign({}, state.users[u], { stats: mine }); api.saveUser(u, { stats: mine }).catch(() => {});
+  }, 1500);
+}
+const circle = () => [me(), ...friendLists().friends.map(x => x.uid)];
+const NO_STATS = { pj: 0, g: 0, e: 0, p: 0, pct: 0, mvp: 0, plays: 0, sw: 0, sl: 0, gw: 0, gl: 0, run: 0, avg: null, form: [], ach: [] };
+function statsOf(k, st){ return Object.assign({}, NO_STATS, k === me() ? (st || allStats())[k] : (state.users[k] || {}).stats, { id: k }); }
 function loadNames(){
   const need = new Set(); for (const m of Object.values(state.matches)) m.members.forEach(u => { if (!state.users[u] && !asked[u]) need.add(u); });
   for (const f of Object.values(state.friends)) (f.users || []).forEach(u => { if (!state.users[u] && !asked[u]) need.add(u); });
-  need.forEach(async u => { asked[u] = true; try { const d = await api.getUser(u); state.users[u] = { name: d && d.name ? String(d.name).slice(0, 30) : "Jugador", avatar: cleanAvatar(d && d.avatar) }; render(true); } catch (e) { asked[u] = false; } });
+  need.forEach(async u => { asked[u] = true; try { const d = await api.getUser(u); state.users[u] = userOf(d); render(true); } catch (e) { asked[u] = false; } });
 }
 // Aplica el cambio en pantalla al instante y lo envía a la base de datos.
 function patchMatch(id, patch){
@@ -685,7 +709,7 @@ function animState(t, mode){
     brazoDer: { hombro: 148 + 14 * Math.sin(t * 9), codo: 18 }, brazoIzq: { hombro: 148 + 14 * Math.sin(t * 9 + 1.3), codo: 18 }, salto: Math.abs(Math.sin(t * 5)) };
   const sw = Math.sin(t * 2.2), bl = t % 3.4;
   return { expresion: "contento", t, hervor: Math.floor(t * 5), parpadeo: bl < 0.14 ? 1 - Math.abs(bl - 0.07) / 0.07 : 0, mira: [0.5 * Math.sin(t * 0.7), 0.15 * Math.sin(t * 1.1)],
-    ladeo: 4 * Math.sin(t * 1.1), manoDer: "puno", brazoDer: { hombro: 56 + 7 * sw, codo: 36 + 12 * Math.sin(t * 2.2 + 0.8) }, brazoIzq: { hombro: 14 + 5 * Math.sin(t * 1.6), codo: 12 } };
+    ladeo: 4 * Math.sin(t * 1.1), manoDer: "puno", brazoDer: { hombro: 56 + 7 * sw, codo: 36 + 12 * Math.sin(t * 2.2 + 0.8), dorso: false }   /* dorso fijo: el pulgar queda siempre arriba */, brazoIzq: { hombro: 14 + 5 * Math.sin(t * 1.6), codo: 12 } };
 }
 function drawBody(cv, t){
   t += cv._ph || 0; const g = cv.getContext("2d"), L = DIBU.LIENZO_DIBU, e = animState(t, cv._mode), A = cv._asp;
@@ -1105,23 +1129,21 @@ function evolution(k){
 }
 const STAT_TABS = [["evo", "Evolución"], ["rank", "Ranking"], ["pairs", "Parejas"], ["h2h", "Cara a cara"]];
 function viewStats(){
-  const st = allStats(), order = ranking(st), pairs = pairStats(), ids = order.map(s => s.id);
-  if (!ids.length) return [h("section", null, h("div", { class: "sec-head" }, h("h2", null, "Estadísticas")), note("Las estadísticas aparecen cuando termines tu primer partido."))];
+  const st = allStats(), ids = circle(), order = ranking(Object.fromEntries(ids.map(k => [k, statsOf(k, st)]))), pairs = pairStats().filter(q => q.ids.every(k => ids.includes(k)));
+  const addFriends = h("div", { class: "card" }, h("p", { style: "margin:0" }, "Aquí te comparas con tus amigos. Todavía no tienes ninguno agregado."), h("div", null, h("a", { class: "btn primary", href: "#ajustes", style: "display:inline-flex;align-items:center;text-decoration:none" }, "Agregar amigos")));
   const tab = state.statTab || "evo";
   const seg = h("div", { class: "seg", role: "group", "aria-label": "Qué ver" }, STAT_TABS.map(([k, t]) => h("button", { type: "button", "aria-pressed": String(k === tab), onclick: () => { state.statTab = k; render(); } }, t)));
   let body;
   if (tab === "evo") {
-    const who = ids.includes(state.who) ? state.who : ids.includes(me()) ? me() : ids[0];
-    body = [h("div", { class: "chips", role: "group", "aria-label": "Jugador" }, ids.map(k => h("button", { class: "chip", type: "button", "aria-pressed": String(k === who), onclick: () => { state.who = k; render(); } }, avatar(k), label(k)))),
-      state.users[who] && state.users[who].avatar ? h("div", { class: "card" }, bodyCanvas(who, state.users[who].avatar), h("b", { style: "text-align:center" }, pname(who)), state.users[who].avatar.palaModelo ? h("div", { class: "muted small", style: "text-align:center" }, "Pala: " + state.users[who].avatar.palaModelo) : null) : null, evolution(who)];
+    body = st[me()] ? evolution(me()) : note("Tu evolución aparece cuando termines tu primer partido.");
   } else if (tab === "rank") {
-    body = [h("p", { class: "muted small", style: "margin:0" }, "Ordenado por % de victorias. Toca un jugador para ver más."),
+    body = [ids.length < 2 ? addFriends : h("p", { class: "muted small", style: "margin:0" }, "Tú y tus amigos, por % de victorias en todos sus partidos. Toca a alguien para ver más."),
       order.map((x, i) => h("button", { class: "rank", type: "button", "aria-expanded": String(state.openRank === x.id), onclick: () => { state.openRank = state.openRank === x.id ? null : x.id; render(); } },
         h("div", { class: "line" }, h("span", { class: "pos" }, i + 1), avatar(x.id), h("div", { class: "grow" }, h("b", null, label(x.id)), h("div", { class: "muted small" }, x.g + " G · " + x.e + " E · " + x.p + " P"), h("div", { class: "muted small" }, "MVP " + x.mvp + " · Jugadas " + x.plays)), formDots(x.form), h("span", { class: "pct" }, x.pct + "%")),
         h("div", { class: "bar" }, h("i", { style: "width:" + x.pct + "%" })),
-        state.openRank === x.id ? h("div", { class: "muted small" }, "Sets " + x.sw + "–" + x.sl + " · Nota " + fmtAvg(x.avg)) : null))];
+        state.openRank === x.id ? h("div", { class: "muted small" }, x.pj ? x.pj + " partidos · Sets " + x.sw + "–" + x.sl + " · Nota " + fmtAvg(x.avg) : "Todavía sin partidos terminados") : null))];
   } else if (tab === "pairs") {
-    body = pairs.length ? h("div", { class: "card" }, h("p", { class: "muted small", style: "margin:0" }, "% de partidos ganados por cada pareja."), pairs.map(q => hbar(pname(q.ids[0]) + " / " + pname(q.ids[1]), q.pct, q.pct + "% (" + q.g + "/" + q.pj + ")"))) : note("Todavía no hay parejas con partidos terminados.");
+    body = ids.length < 2 ? addFriends : pairs.length ? h("div", { class: "card" }, h("p", { class: "muted small", style: "margin:0" }, "% de partidos ganados por cada pareja formada por ti y tus amigos."), pairs.map(q => hbar(pname(q.ids[0]) + " / " + pname(q.ids[1]), q.pct, q.pct + "% (" + q.g + "/" + q.pj + ")"))) : note("Todavía no hay partidos terminados en que tú y tus amigos jueguen en pareja.");
   } else {
     if (!ids.includes(state.h2h[0])) state.h2h[0] = ids.includes(me()) ? me() : ids[0];
     if (!ids.includes(state.h2h[1]) || state.h2h[1] === state.h2h[0]) state.h2h[1] = ids.find(i => i !== state.h2h[0]) || "";
@@ -1131,7 +1153,7 @@ function viewStats(){
     // Balance entre los dos a lo largo del tiempo: sube cuando gana el primero.
     let n = 0; const pts = [];
     for (const m of sortedMatches(false, "played")) { const x = myResult(m, a), y = myResult(m, b); if (!x || !y || m.teams.a.includes(a) === m.teams.a.includes(b)) continue; n += x === "g" ? 1 : x === "p" ? -1 : 0; pts.push({ v: n, date: m.date, info: x === "g" ? "ganó " + pname(a) : x === "p" ? "ganó " + pname(b) : "empate" }); }
-    body = ids.length < 2 ? note("Hace falta al menos otro jugador.") : [h("div", { class: "card" },
+    body = ids.length < 2 ? addFriends : [h("div", { class: "card" },
       h("div", { class: "row" }, h("div", { class: "grow" }, sel(0)), h("span", { class: "muted" }, "vs"), h("div", { class: "grow" }, sel(1))),
       hh ? h("div", { class: "grid2" },
         h("div", { class: "stat" }, h("div", { class: "n" }, hh.xWins + "–" + hh.yWins), h("div", { class: "l" }, "Como rivales, en " + hh.vsPj + (hh.vsPj === 1 ? " partido" : " partidos"))),
@@ -1187,12 +1209,13 @@ function friendsCard(){
   const u = me(), L = friendLists(), known = new Set(Object.values(state.friends).flatMap(f => f.users));
   const played = [...new Set(Object.values(state.matches).flatMap(m => m.members))].filter(k => k !== u && !known.has(k));
   const row = (k, ...btns) => h("div", { class: "frow" }, avatar(k), h("b", { class: "grow" }, pname(k)), btns);
+  const frow = (k, ...btns) => h("div", { class: "frow" }, h("a", { class: "flink grow", href: "#j-" + k }, avatar(k), h("b", null, pname(k)), h("span", { class: "muted", "aria-hidden": "true" }, "›")), btns);
   const link = location.origin + location.pathname + "#a-" + u;
   return h("div", { class: "card" }, h("h3", { style: "font-size:20px" }, "Amigos"),
     L.incoming.length ? [h("div", { class: "optl" }, "Solicitudes que te llegaron"), L.incoming.map(x => row(x.uid,
       h("button", { class: "btn primary", type: "button", onclick: () => friendDo(() => api.acceptFriend(x.id), "Ahora son amigos.") }, "Aceptar"),
       h("button", { class: "btn", type: "button", onclick: () => friendDo(() => api.removeFriend(x.id)) }, "Rechazar")))] : null,
-    L.friends.length ? [h("div", { class: "optl" }, "Tus amigos"), L.friends.map(x => row(x.uid, state.confirmF === x.id
+    L.friends.length ? [h("div", { class: "optl" }, "Tus amigos · toca a uno para ver sus estadísticas"), L.friends.map(x => frow(x.uid, state.confirmF === x.id
       ? [h("button", { class: "btn danger", type: "button", onclick: () => { state.confirmF = null; friendDo(() => api.removeFriend(x.id), "Ya no son amigos."); } }, "Sí, quitar"), h("button", { class: "btn", type: "button", onclick: () => { state.confirmF = null; render(); } }, "No")]
       : h("button", { class: "btn", type: "button", onclick: () => { state.confirmF = x.id; render(); } }, "Quitar")))] : h("p", { class: "muted small", style: "margin:0" }, "Todavía no tienes amigos agregados."),
     L.outgoing.length ? [h("div", { class: "optl" }, "Solicitudes enviadas, esperando respuesta"), L.outgoing.map(x => row(x.uid, h("span", { class: "pill" }, "Pendiente"),
@@ -1207,9 +1230,28 @@ function friendsCard(){
       : h("button", { class: "btn", type: "button", onclick: () => askFriend(x.uid) }, "Agregar"))) : h("p", { class: "muted small", style: "margin:0" }, "Nadie con ese nombre. Escríbelo tal cual, con mayúsculas, o comparte tu enlace.")) : null,
     h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: async () => { try { await navigator.clipboard.writeText(link); toast("Enlace copiado. Quien lo abra puede mandarte una solicitud."); } catch (e) { toast("No se pudo copiar."); } } }, "Copiar mi enlace de amistad")));
 }
+function viewFriend(uid){
+  const u = me(), f = state.friends[fid(u, uid)], back = h("a", { class: "aside", href: "#ajustes" }, "‹ Amigos");
+  if (!f || f.status !== "accepted") return [h("section", null, h("div", { class: "sec-head" }, h("h2", null, "Amigo"), back), note("Solo puedes ver las estadísticas de tus amigos."))];
+  if (!asked["fresh:" + uid]) { asked["fresh:" + uid] = true; api.getUser(uid).then(d => { if (d) { state.users[uid] = userOf(d); render(); } }).catch(() => {}); }   // sus números al día
+  const s = statsOf(uid), av = avOf(uid), hh = headToHead(u, uid), tpl = achievements("\u0000").list, got = tpl.filter((x, i) => s.ach.includes(i));
+  return [h("section", null, h("div", { class: "sec-head" }, h("h2", null, pname(uid)), back),
+    av ? h("div", { class: "card" }, bodyCanvas(uid, av), av.palaModelo ? h("div", { class: "muted small", style: "text-align:center" }, "Pala: " + av.palaModelo) : null) : null,
+    s.pj ? [s.run >= 2 ? h("div", { class: "streak" }, "🔥 Racha actual: " + s.run + " victorias seguidas") : null,
+      h("div", { class: "grid2" }, [[s.pct + "%", "Victorias en " + s.pj + " partidos"], [s.g + "–" + s.e + "–" + s.p, "Ganados–empates–perdidos"], [s.mvp, "Veces MVP"], [s.plays, "Jugadas del partido"], [s.sw + "–" + s.sl, "Sets ganados–perdidos"], [fmtAvg(s.avg), "Nota que le ponen"]]
+        .map(([n, l]) => h("div", { class: "stat", style: "background:var(--panel)" }, h("div", { class: "n" }, n), h("div", { class: "l" }, l))))]
+      : note(pname(uid) + " todavía no tiene partidos terminados, o no ha abierto la app desde la última actualización.")),
+    h("section", null, h("div", { class: "sec-head" }, h("h2", null, "Entre ustedes")),
+      hh.vsPj + hh.togetherPj ? h("div", { class: "grid2" },
+        h("div", { class: "stat", style: "background:var(--panel)" }, h("div", { class: "n" }, hh.xWins + "–" + hh.yWins), h("div", { class: "l" }, "Tú vs " + pname(uid) + ", en " + hh.vsPj + (hh.vsPj === 1 ? " partido" : " partidos"))),
+        h("div", { class: "stat", style: "background:var(--panel)" }, h("div", { class: "n" }, hh.togetherG + " de " + hh.togetherPj), h("div", { class: "l" }, "Ganados jugando juntos")))
+        : note("Todavía no han jugado un partido juntos.")),
+    got.length ? h("section", null, h("div", { class: "sec-head" }, h("h2", null, "Logros"), h("span", { class: "aside" }, got.length + " de " + tpl.length)),
+      h("div", { class: "badges" }, got.map(x => h("div", { class: "bdg on" }, h("div", { class: "ic", "aria-hidden": "true" }, x.ic), h("b", null, x.name), h("span", null, x.desc))))) : null];
+}
 function viewFriendLink(uid){
   const u = me(), f = state.friends[fid(u, uid)];
-  if (!state.users[uid] && !asked[uid]) { asked[uid] = true; api.getUser(uid).then(d => { state.users[uid] = { name: d && d.name ? String(d.name).slice(0, 30) : "Jugador", avatar: cleanAvatar(d && d.avatar) }; render(); }).catch(() => {}); }
+  if (!state.users[uid] && !asked[uid]) { asked[uid] = true; api.getUser(uid).then(d => { state.users[uid] = userOf(d); render(); }).catch(() => {}); }
   return [h("section", null, h("div", { class: "sec-head" }, h("h2", null, "Solicitud de amistad")),
     h("div", { class: "card" }, uid === u ? h("p", { style: "margin:0" }, "Este es tu propio enlace. Mándaselo a otra persona.")
       : [h("div", { class: "frow" }, avatar(uid), h("b", { class: "grow" }, pname(uid))),
@@ -1398,12 +1440,13 @@ function installBanner(){
 /* ---------- render y rutas ---------- */
 function route(){ const x = location.hash.slice(1); if (/^p-[A-Za-z0-9]{6,40}$/.test(x)) return { v: "partido", id: x.slice(2) };
   if (/^a-[A-Za-z0-9]{2,40}$/.test(x)) return { v: "amigo", uid: x.slice(2) };
+  if (/^j-[A-Za-z0-9]{2,40}$/.test(x)) return { v: "jugador", uid: x.slice(2) };
   if (/^h-[A-Za-z0-9.]{6,2400}$/.test(x)) return { v: "historial", ids: [...new Set(x.slice(2).split(".").filter(i => /^[A-Za-z0-9]{6,40}$/.test(i)))].slice(0, 100) }; return { v: VIEWS.includes(x) ? x : "inicio" }; }
 function render(fromData){
   const r = route(), ae = document.activeElement;
   // No reconstruir mientras alguien escribe en un campo.
   if (fromData && ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && $("app").contains(ae)) return;
-  const tabOf = r.v === "amigo" ? "ajustes" : r.v === "partidos" || r.v === "partido" || r.v === "nuevo" || r.v === "historial" ? "inicio" : r.v;
+  const tabOf = r.v === "amigo" || r.v === "jugador" ? "ajustes" : r.v === "partidos" || r.v === "partido" || r.v === "nuevo" || r.v === "historial" ? "inicio" : r.v;
   const fab = !!state.user && state.got && (tabOf === "inicio" && r.v !== "partido" && r.v !== "nuevo" && r.v !== "historial");
   const nIn = state.user ? friendLists().incoming.length : 0;
   $("fab").hidden = !fab; document.body.classList.toggle("has-fab", fab);
@@ -1415,7 +1458,7 @@ function render(fromData){
   else if (!state.user) kids = viewSignIn(r.v === "partido" || r.v === "historial");
   else if (state.failed) kids = [h("section", null, note("No se pudo abrir tus partidos. Vuelve a cargar la página; si sigue igual, cierra sesión y entra de nuevo."))];
   else if (!state.got) kids = [h("section", null, note(state.slow ? "Todavía no se puede llegar a los datos. La página sigue intentando; revisa tu conexión." : "Cargando tus partidos…"))];
-  else kids = r.v === "amigo" ? viewFriendLink(r.uid) : r.v === "historial" ? viewHistoryJoin(r.ids) : r.v === "partido" ? viewMatch(r.id) : r.v === "nuevo" ? viewNew() : r.v === "estadisticas" ? viewStats() : r.v === "perfil" ? viewProfile() : r.v === "ajustes" ? viewSettings() : viewHome();
+  else kids = r.v === "jugador" ? viewFriend(r.uid) : r.v === "amigo" ? viewFriendLink(r.uid) : r.v === "historial" ? viewHistoryJoin(r.ids) : r.v === "partido" ? viewMatch(r.id) : r.v === "nuevo" ? viewNew() : r.v === "estadisticas" ? viewStats() : r.v === "perfil" ? viewProfile() : r.v === "ajustes" ? viewSettings() : viewHome();
   if (state.authReady && r.v !== "ajustes") kids.unshift(installBanner());
   document.querySelectorAll("[data-sx]").forEach(el => { AV_SX[el.dataset.sx] = el.scrollLeft; });   // antes de redibujar, recuerda cada fila deslizada
   $("app").replaceChildren(...kids.filter(Boolean));
