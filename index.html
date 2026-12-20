@@ -338,7 +338,7 @@ function h(tag, attrs, ...kids){
   return e;
 }
 const $ = id => document.getElementById(id);
-const APP_VERSION = "2.21";   // sube con cada publicación
+const APP_VERSION = "2.22";   // sube con cada publicación
 const VIEWS = ["inicio", "partidos", "nuevo", "estadisticas", "perfil", "ajustes"];
 function today(){ const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
 function fmtDate(s){
@@ -998,15 +998,20 @@ function teamsCard(id, m){
       h("div", { class: "chips" }, friendLists().friends.filter(x => !m.members.includes(x.uid)).map(x => h("button", { class: "chip", type: "button", onclick: () => { const t = { a: m.teams.a.slice(), b: m.teams.b.slice() }; let put = false;
         for (const sd of ["a", "b"]) for (let i = 0; i < 2 && !put; i++) if (!t[sd][i]) { t[sd][i] = x.uid; put = true; }
         patchMatch(id, { members: [...m.members, x.uid], teams: t }); toast(pname(x.uid) + " quedó invitado: el partido le aparece en su app."); } }, avatar(x.uid), "+ " + pname(x.uid))))) : null,
-    h("form", { class: "row", onsubmit: e => {
+    fold("guest-" + id, "Agregar a alguien sin la app", h("form", { class: "row", onsubmit: e => {
         e.preventDefault(); const v = $("guest-name").value.trim().slice(0, 30);
         if (!v) return; if (m.guests.includes(v)) return toast("Ese invitado ya está en la lista.");
         patchMatch(id, { guests: [...m.guests, v] });
       } },
       h("div", { class: "grow" }, h("input", { type: "text", id: "guest-name", placeholder: "Alguien sin la app: su nombre", maxlength: "30", "aria-label": "Nombre del invitado", autocomplete: "off" })),
-      h("button", { class: "btn", type: "submit" }, "Agregar")));
+      h("button", { class: "btn", type: "submit" }, "Agregar"))));
 }
 // Aviso del partido para mandar al grupo: lo arma la app y tú eliges a quién se lo mandas.
+// Sección plegable que recuerda si quedó abierta al redibujar.
+function fold(key, title, kids, card){
+  state.folds = state.folds || {};
+  return h("details", { class: (card ? "card " : "") + "fold", open: !!state.folds[key], ontoggle: e => { state.folds[key] = e.target.open; } }, h("summary", null, title), h("div", null, kids));
+}
 function matchMsg(m){
   const ps = players(m), n = ps.length || 4, t = side => m.teams[side].filter(Boolean).map(pname).join(" y ") || "por definir", L = ["🎾 Pádel: " + metaLine(m)];
   if (m.status === "open") { L.push("Parejas: " + t("a") + " vs " + t("b")); if (ps.length < 4) L.push("Faltan " + (4 - ps.length) + " para completar.");
@@ -1041,14 +1046,15 @@ function courtCard(id, m){
         ps.includes(u) && u !== payer ? h("div", { class: "note", style: "margin:0" }, paid(u) ? "Ya le pagaste tu parte a " + pname(payer) + "." : h("b", null, "Le debes " + money(share) + " a " + pname(payer) + "."),
           h("div", { style: "margin-top:8px" }, h("button", { class: "btn sm" + (paid(u) ? "" : " primary"), type: "button", onclick: () => toggle(u) }, paid(u) ? "Todavía no le pago" : "Ya le pagué"))) : null,
         u === payer ? h("p", { class: "muted small", style: "margin:0" }, owe.length ? "Te deben " + money(share * owe.length) + " en total. Toca a quien ya te pagó." : "Ya te pagaron todos.") : null,
-        ps.map(k => h("div", { class: "frow" }, avatar(k), h("b", { class: "grow" }, label(k)),
+        u !== payer ? h("p", { class: "muted small", style: "margin:0" }, owe.filter(k => k !== u).length ? "Faltan por pagar: " + owe.filter(k => k !== u).map(pname).join(", ") + "." : owe.length ? "Los demás ya pagaron." : "Ya pagaron todos.") : null,
+        u !== payer ? null : ps.filter(k => k !== payer).map(k => h("div", { class: "frow" }, avatar(k), h("b", { class: "grow" }, label(k)),
           k === payer ? h("span", { class: "pill mvp" }, "Pagó la cancha")
           : u === payer ? h("button", { class: "btn sm" + (paid(k) ? "" : " primary"), type: "button", "aria-pressed": String(paid(k)), onclick: () => toggle(k) }, paid(k) ? "Pagó ✓" : "Debe " + money(share))
           : h("span", { class: "pill" + (paid(k) ? " mvp" : " warn") }, paid(k) ? "Pagó" : "Debe " + money(share)))),
-        u === payer ? h("form", { class: "row", style: "align-items:flex-end", onsubmit: e => { e.preventDefault(); const v = amount(); if (!v) return toast("Escribe cuánto salió la cancha."); patchMatch(id, { cost: v }); } },
+        u === payer ? fold("cost-" + id, "Corregir o quitar el pago", h("form", { class: "row", style: "align-items:flex-end", onsubmit: e => { e.preventDefault(); const v = amount(); if (!v) return toast("Escribe cuánto salió la cancha."); patchMatch(id, { cost: v }); } },
           h("label", { class: "f grow", style: "margin:0" }, "Corregir el total", h("input", { type: "text", inputmode: "numeric", id: "court-cost", value: String(m.cost), maxlength: "9", autocomplete: "off" })),
           h("button", { class: "btn sm", type: "submit" }, "Guardar"),
-          h("button", { class: "btn sm danger", type: "button", onclick: () => patchMatch(id, { cost: 0, payer: null, paidBy: [] }) }, "Quitar pago")) : null,
+          h("button", { class: "btn sm danger", type: "button", onclick: () => patchMatch(id, { cost: 0, payer: null, paidBy: [] }) }, "Quitar pago"))) : null,
         u === payer && owe.length ? h("div", null, h("button", { class: "btn sm", type: "button", onclick: () => shareMatch(m) }, "Recordar por WhatsApp")) : null]);
 }
 function scoreCard(id, m){
@@ -1157,12 +1163,7 @@ function viewMatch(id){
         patchMatch(id, { sets, status: "played", fixing: false }); window.scrollTo(0, 0);
       } }, "Guardar corrección"), del))];
     if (ph === "booked") return [h("section", null, head,
-      h("div", { class: "card" }, h("div", { class: "row" },
-          h("label", { class: "f grow" }, "Fecha", h("input", { type: "date", value: m.date, onchange: e => { if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) patchMatch(id, { date: e.target.value }); } })),
-          h("label", { class: "f grow" }, "Hora", h("input", { type: "time", value: m.time, onchange: e => patchMatch(id, { time: e.target.value }) }))),
-        h("label", { class: "f" }, "Lugar", h("input", { type: "text", maxlength: "60", value: m.place, placeholder: "Club o cancha", autocomplete: "off", onchange: e => patchMatch(id, { place: e.target.value.trim() }) }))),
-      teamsCard(id, m), courtCard(id, m),
-      h("div", { class: "card" }, h("h3", { style: "font-size:20px" }, "¿Quién está?"),
+      h("div", { class: "card" }, h("h3", { style: "font-size:20px" }, "¿Quién va?"),
         ps.length < 4 ? h("p", { class: "muted small", style: "margin:0" }, "Faltan jugadores: completa las dos parejas para poder empezar.") : h("p", { class: "muted small", style: "margin:0" }, "El partido comienza cuando todos marquen que están presentes."),
         who("present", "Presente", "Falta", k => m.rsvp[k] === "si" ? h("span", { class: "pill" }, "Va") : m.rsvp[k] === "no" ? h("span", { class: "pill warn" }, "No puede") : h("span", { class: "pill" }, "Sin responder")),
         ps.some(k => m.rsvp[k] === "no" && !m.present[k]) ? h("div", { class: "note", style: "margin:0" }, ps.filter(k => m.rsvp[k] === "no" && !m.present[k]).map(pname).join(" y ") + " no puede" + (ps.filter(k => m.rsvp[k] === "no" && !m.present[k]).length > 1 ? "n" : "") + ". Busca reemplazo y cámbialo en Parejas.") : null,
@@ -1174,6 +1175,11 @@ function viewMatch(id){
             ? h("button", { class: "btn", type: "button", onclick: () => patchMatch(id, { ["present." + u]: false }) }, "Ya no estoy")
             : h("button", { class: "btn primary", type: "button", onclick: () => { patchMatch(id, { ["present." + u]: true }); toast("Listo, estás presente."); } }, "Estoy presente")) : null,
           m.owner === u && ps.length === 4 ? h("button", { class: "btn sm", type: "button", onclick: () => patchMatch(id, { started: true }) }, "Empezar sin esperar") : null)),
+      teamsCard(id, m), courtCard(id, m),
+      fold("when-" + id, "Cambiar fecha, hora o lugar", [h("div", { class: "row" },
+          h("label", { class: "f grow" }, "Fecha", h("input", { type: "date", value: m.date, onchange: e => { if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) patchMatch(id, { date: e.target.value }); } })),
+          h("label", { class: "f grow" }, "Hora", h("input", { type: "time", value: m.time, onchange: e => patchMatch(id, { time: e.target.value }) }))),
+        h("label", { class: "f" }, "Lugar", h("input", { type: "text", maxlength: "60", value: m.place, placeholder: "Club o cancha", autocomplete: "off", onchange: e => patchMatch(id, { place: e.target.value.trim() }) }))], true),
       h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: () => shareMatch(m) }, "Avisar por WhatsApp"), del))];
     const finish = extra => {
       if (!sets.length) return toast("Falta el marcador: anota al menos un set.");
@@ -1294,14 +1300,15 @@ function evolution(k){
   return [
     !ms.length ? note("Los gráficos aparecen cuando haya partidos terminados.") : null,
     mine ? (lineChart("Mental", feel, { min: 1, max: 7, ticks: [1, 4, 7], fmt: v => v + " · " + FEEL[Math.round(v) - 1], hint: "De 1 (muy mal) a 7 (excelente). Solo ves el tuyo." })) : null,
-    byRes.length ? h("div", { class: "card" }, h("h3", { style: "font-size:20px" }, "Mental según resultado"), byRes.map(([t, v]) => hbar(RES[t][1], v / 7 * 100, fmtAvg(v) + " de 7"))) : null,
     lineChart("Victorias acumuladas", win, { min: 0, max: 100, ticks: [0, 50, 100], fmt: v => v + "%", hint: "Porcentaje de partidos ganados hasta cada fecha." }),
-    monthChart(ms, k),
-    lineChart("Balance de sets", bal, { fmt: v => (v > 0 ? "+" : "") + v, hint: "Sets ganados menos perdidos, acumulado." }),
-    gm.length ? lineChart("Balance de games", gm, { fmt: v => (v > 0 ? "+" : "") + v, hint: "Solo partidos anotados en la app." }) : null,
-    mvp ? lineChart("Veces MVP", mv, { min: 0 }) : null,
-    plays ? lineChart("Jugadas del partido", pl, { min: 0 }) : null,
-    others.length ? lineChart("Nota que te ponen los demás".replace("te", mine ? "te" : "le"), others, { min: 1, max: 7, ticks: [1, 4, 7], fmt: fmtAvg }) : null
+    others.length ? lineChart("Nota que te ponen los demás".replace("te", mine ? "te" : "le"), others, { min: 1, max: 7, ticks: [1, 4, 7], fmt: fmtAvg }) : null,
+    ms.length ? fold("evo-more", "Más gráficos: meses, sets, games, MVP y jugadas", [
+      byRes.length ? h("div", { class: "card" }, h("h3", { style: "font-size:20px" }, "Mental según resultado"), byRes.map(([t, v]) => hbar(RES[t][1], v / 7 * 100, fmtAvg(v) + " de 7"))) : null,
+      monthChart(ms, k),
+      lineChart("Balance de sets", bal, { fmt: v => (v > 0 ? "+" : "") + v, hint: "Sets ganados menos perdidos, acumulado." }),
+      gm.length ? lineChart("Balance de games", gm, { fmt: v => (v > 0 ? "+" : "") + v, hint: "Solo partidos anotados en la app." }) : null,
+      mvp ? lineChart("Veces MVP", mv, { min: 0 }) : null,
+      plays ? lineChart("Jugadas del partido", pl, { min: 0 }) : null], true) : null
   ];
 }
 const STAT_TABS = [["evo", "Evolución"], ["rank", "Ranking"], ["pairs", "Parejas"], ["h2h", "Cara a cara"]];
@@ -1368,13 +1375,12 @@ function sheetCard(k){
     !o.pj ? h("p", { class: "muted small", style: "margin:0" }, "Sin partidos terminados en esta temporada.") : h("div", null,
       head("Partidos"), row("Jugados", o.pj), row("Ganados – perdidos", o.g + " – " + o.p + (o.e ? " (" + o.e + " emp.)" : ""), pct(o.g, o.p)),
       row("Ganados en dos sets", o.w2), row("A tres sets, ganados – perdidos", o.w3 + " – " + o.l3, pct(o.w3, o.l3)),
-      row("Remontadas (perdiendo el primer set)", o.come), row("Se escaparon (ganando el primer set)", o.blown),
-      row("Mejor racha de victorias", o.best), row("Peor racha de derrotas", o.bestL),
-      head("Sets"), row("Ganados – perdidos", o.sw + " – " + o.sl, pct(o.sw, o.sl)), row("Tie-breaks (7-6), ganados – perdidos", o.tbw + " – " + o.tbl, pct(o.tbw, o.tbl)), row("Sets 6-0, a favor – en contra", o.r6 + " – " + o.r0),
+      row("Remontadas (perdiendo el primer set)", o.come), row("Mejor racha de victorias", o.best),
+      fold("sheet-more", "Ver sets, juegos, posición y actividad", [h("div", null, row("Se escaparon (ganando el primer set)", o.blown), row("Peor racha de derrotas", o.bestL), head("Sets"), row("Ganados – perdidos", o.sw + " – " + o.sl, pct(o.sw, o.sl)), row("Tie-breaks (7-6), ganados – perdidos", o.tbw + " – " + o.tbl, pct(o.tbw, o.tbl)), row("Sets 6-0, a favor – en contra", o.r6 + " – " + o.r0),
       head("Juegos"), row("Ganados – perdidos", o.gw + " – " + o.gl, pct(o.gw, o.gl)), row("Diferencia de juegos", (o.gw - o.gl > 0 ? "+" : "") + (o.gw - o.gl)), row("Juegos ganados por partido", (o.gw / o.pj).toFixed(1).replace(".", ",")),
       head("Posición"), o.dj + o.rj ? [row("De drive, ganados de jugados", o.dg + " de " + o.dj, pct(o.dg, o.dj - o.dg)), row("De revés, ganados de jugados", o.rg + " de " + o.rj, pct(o.rg, o.rj - o.rg))]
         : h("div", { class: "muted small", style: "padding:6px 0" }, "Se empieza a contar con los partidos reservados desde ahora, según la casilla que ocupes en la cancha."),
-      months.length ? [head("Actividad por mes"), months.reverse().map(mk => row(monthName(mk), o.months[mk].g + " de " + o.months[mk].pj + " ganados", pct(o.months[mk].g, o.months[mk].pj - o.months[mk].g)))] : null));
+      months.length ? [head("Actividad por mes"), months.reverse().map(mk => row(monthName(mk), o.months[mk].g + " de " + o.months[mk].pj + " ganados", pct(o.months[mk].g, o.months[mk].pj - o.months[mk].g)))] : null)])));
 }
 function viewProfile(){
   const u = me(), s = allStats()[u], so = selfVsOthers(), av = state.users[u] && state.users[u].avatar;
