@@ -745,21 +745,21 @@ function installCard(){
         : "En Chrome, abre el menú ⋮ y elige “Instalar app” o “Agregar a pantalla de inicio”."));
 }
 
-// Aviso que aparece solo al entrar. El navegador no deja abrir su diálogo de instalación sin un toque,
-// así que el aviso trae el botón; "Ahora no" lo esconde por una semana.
-const LATER = "padel-instalar-despues";
+// Aviso que aparece en cada visita hecha desde el navegador (nunca dentro de la app instalada).
+// El navegador no deja abrir su diálogo de instalación sin un toque, así que el aviso trae el botón.
+// "Ahora no" lo esconde solo hasta que se vuelva a abrir la página.
+let installHidden = false;
 function installBanner(){
-  if (DEMO || standalone()) return null;
+  if (DEMO || standalone() || installHidden) return null;
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-  if (!installEvt && !ios) return null;
-  try { if (Date.now() - (+localStorage.getItem(LATER) || 0) < 7 * 864e5) return null; } catch (e) {}
   return h("div", { class: "card install" },
-    h("h3", { style: "font-size:22px" }, "Instala Pádel familiar en tu teléfono"),
-    h("p", { class: "small", style: "margin:0" }, ios ? "Para tenerla como app: en Safari toca el botón Compartir y elige “Agregar a inicio”."
-      : "Queda con su ícono en tu pantalla de inicio y los enlaces de invitación se abren directo en ella."),
+    h("h3", { style: "font-size:22px" }, "Usa Pádel familiar como app"),
+    h("p", { class: "small", style: "margin:0" }, installEvt ? "Instálala: queda con su ícono en tu pantalla de inicio y se abre a pantalla completa, sin el navegador."
+      : ios ? "Estás en el navegador. Para tenerla como app, en Safari toca el botón Compartir y elige “Agregar a inicio”. Si ya la agregaste, ábrela desde su ícono."
+      : "Estás en el navegador. Para tenerla como app, abre el menú del navegador (⋮) y elige “Instalar app” o “Agregar a pantalla de inicio”. Si ya la instalaste, ábrela desde su ícono."),
     h("div", { class: "row" },
       installEvt ? h("button", { class: "btn primary", type: "button", onclick: async () => { const ev = installEvt; installEvt = null; try { await ev.prompt(); } catch (e) {} render(); } }, "Instalar") : null,
-      h("button", { class: "btn", type: "button", onclick: () => { try { localStorage.setItem(LATER, String(Date.now())); } catch (e) {} render(); } }, installEvt ? "Ahora no" : "Entendido")));
+      h("button", { class: "btn", type: "button", onclick: () => { installHidden = true; render(); } }, "Ahora no")));
 }
 
 /* ---------- render y rutas ---------- */
