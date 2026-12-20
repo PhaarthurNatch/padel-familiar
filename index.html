@@ -333,7 +333,7 @@ function h(tag, attrs, ...kids){
   return e;
 }
 const $ = id => document.getElementById(id);
-const APP_VERSION = "2.16";   // sube con cada publicación
+const APP_VERSION = "2.17";   // sube con cada publicación
 const VIEWS = ["inicio", "partidos", "nuevo", "estadisticas", "perfil", "ajustes"];
 function today(){ const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
 function fmtDate(s){
@@ -1081,8 +1081,20 @@ function viewMatch(id){
     : h("button", { class: "btn sm danger", type: "button", onclick: () => { state.confirmDel = id; render(); } }, "Eliminar partido")) : null;
   if (m.status === "open") {
     const ph = phase(m), v = voters(m), ps = players(m), inM = v.includes(u), sets = m.sets.filter(x => x.a + x.b > 0);
-    const who = (flag, yes, no) => ps.map(k => h("div", { class: "frow" }, avatar(k), h("b", { class: "grow" }, label(k)),
-      k.startsWith("g:") ? h("span", { class: "pill" }, "Sin la app") : m[flag][k] ? h("span", { class: "pill mvp" }, yes) : h("span", { class: "pill" }, no)));
+    // Tocar el nombre de otro jugador: si no es tu amigo le mandas solicitud; si ya lo es, ves sus estadísticas.
+    const fl = friendLists(), tap = k => { state.tapPlayer = state.tapPlayer === k ? null : k; render(); };
+    const social = k => { const inc = fl.incoming.find(x => x.uid === k);
+      return h("div", { class: "row", style: "padding:0 0 6px 46px" },
+        fl.friends.some(x => x.uid === k) ? [h("span", { class: "muted small" }, "Ya son amigos."), h("a", { class: "btn sm", href: "#j-" + k }, "Ver sus estadísticas")]
+        : inc ? [h("span", { class: "muted small" }, "Te mandó solicitud."), h("button", { class: "btn sm primary", type: "button", onclick: () => friendDo(() => api.acceptFriend(inc.id), "Ahora son amigos.") }, "Aceptar")]
+        : fl.outgoing.some(x => x.uid === k) ? h("span", { class: "muted small" }, "Solicitud enviada. Falta que la acepte.")
+        : [h("span", { class: "muted small" }, "Todavía no son amigos."), h("button", { class: "btn sm primary", type: "button", onclick: () => askFriend(k) }, "Agregar a amigos")]); };
+    const who = (flag, yes, no) => ps.map(k => { const can = !k.startsWith("g:") && k !== u;
+      return [h("div", { class: "frow" }, avatar(k),
+        can ? h("button", { class: "grow", type: "button", "aria-expanded": String(state.tapPlayer === k), style: "background:none;border:0;color:inherit;font:inherit;font-weight:700;text-align:left;padding:10px 0;min-height:44px", onclick: () => tap(k) },
+            label(k), fl.friends.some(x => x.uid === k) ? null : h("span", { class: "muted small", style: "font-weight:500" }, " · agregar")) : h("b", { class: "grow" }, label(k)),
+        k.startsWith("g:") ? h("span", { class: "pill" }, "Sin la app") : m[flag][k] ? h("span", { class: "pill mvp" }, yes) : h("span", { class: "pill" }, no)),
+        can && state.tapPlayer === k ? social(k) : null]; });
     if (ph === "fix") return [h("section", null, head, teamsCard(id, m), scoreCard(id, m),
       h("div", { class: "row" }, h("button", { class: "btn primary", type: "button", onclick: () => {
         if (ps.length < 4) return toast("Faltan jugadores: completa las dos parejas.");
